@@ -1,0 +1,864 @@
+
+import { AppError } from '../middlewares/errorHandler';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../utils/prisma';
+import {
+  CreateEmployeeInput,
+  UpdateEmployeeInput,
+  QueryEmployeesInput,
+} from '../utils/employee.validation';
+import { hashPassword } from '../utils/password';
+
+export class EmployeeService {
+  /**
+   * Generate unique employee code
+   */
+  private async generateEmployeeCode(organizationId: string): Promise<string> {
+    const count = await prisma.employee.count({
+      where: { organizationId },
+    });
+
+    const prefix = 'EMP';
+    const number = (count + 1).toString().padStart(5, '0');
+    return `${prefix}${number}`;
+  }
+
+  /**
+   * Create new employee
+   */
+  async create(data: CreateEmployeeInput, userId?: string) {
+    // Generate employee code if not provided
+    const employeeCode = data.employeeCode || await this.generateEmployeeCode(data.organizationId);
+
+    // Check if employee code is unique
+    const existingCode = await prisma.employee.findUnique({
+      where: { employeeCode },
+    });
+
+    if (existingCode) {
+      throw new AppError('Employee code already exists', 400);
+    }
+
+    // Check if email is unique
+    const existingEmail = await prisma.employee.findUnique({
+      where: { email: data.email },
+    });
+
+    if (existingEmail) {
+      throw new AppError('Email already exists', 400);
+    }
+
+    // Check if organization exists
+    const organization = await prisma.organization.findUnique({
+      where: { id: data.organizationId },
+    });
+
+    if (!organization) {
+      throw new AppError('Organization not found', 404);
+    }
+
+    // Check if department exists (if provided)
+    if (data.departmentId) {
+      const department = await prisma.department.findUnique({
+        where: { id: data.departmentId },
+      });
+
+      if (!department) {
+        throw new AppError('Department not found', 404);
+      }
+
+      if (department.organizationId !== data.organizationId) {
+        throw new AppError('Department must belong to the same organization', 400);
+      }
+    }
+
+    // Check if position exists (if provided) and determine user role
+    let userRole: 'EMPLOYEE' | 'HR_MANAGER' | 'MANAGER' = 'EMPLOYEE';
+    if (data.positionId) {
+      const position = await prisma.jobPosition.findUnique({
+        where: { id: data.positionId },
+        select: { title: true, organizationId: true },
+      });
+
+      if (!position) {
+        throw new AppError('Position not found', 404);
+      }
+
+      if (position.organizationId !== data.organizationId) {
+        throw new AppError('Position must belong to the same organization', 400);
+      }
+
+      // Map position title to user role
+      const title = position.title.toLowerCase();
+      if (title.includes('hr admin') || title.includes('hr manager') || title.includes('hr administrator') || 
+          title.includes('human resources manager') || title.includes('human resource manager')) {
+        userRole = 'HR_MANAGER';
+      } else if (title.includes('manager') && !title.includes('hr')) {
+        userRole = 'MANAGER';
+      } else if (title.includes('team lead') || title.includes('team leader') || title.includes('lead')) {
+        userRole = 'MANAGER'; // Team leads should be managers to see their team
+      }
+      // Default to EMPLOYEE for other positions
+    }
+
+    // Check if reporting manager exists (if provided)
+    if (data.reportingManagerId) {
+      const manager = await prisma.employee.findUnique({
+        where: { id: data.reportingManagerId },
+      });
+
+      if (!manager) {
+        throw new AppError('Reporting manager not found', 404);
+      }
+
+      if (manager.organizationId !== data.organizationId) {
+        throw new AppError('Reporting manager must belong to the same organization', 400);
+      }
+    }
+
+    // Create user account if userId not provided
+    let userAccountId = userId;
+    let temporaryPassword: string | null = null;
+    if (!userAccountId) {
+      // Generate default password (should be changed on first login)
+      temporaryPassword = `Temp@${Math.random().toString(36).slice(-8)}`;
+      const passwordHash = await hashPassword(temporaryPassword);
+
+      const user = await prisma.user.create({
+        data: {
+          email: data.email,
+          passwordHash,
+          role: userRole,
+          organizationId: data.organizationId,
+          isActive: true,
+          isEmailVerified: false,
+        },
+      });
+
+      userAccountId = user.id;
+      // TODO: Send welcome email with temporary password
+    }
+
+    // Create employee record
+    const employee = await prisma.employee.create({
+      data: {
+        ...data,
+        employeeCode,
+        userId: userAccountId,
+        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+        dateOfJoining: new Date(data.dateOfJoining),
+        probationEndDate: data.probationEndDate ? new Date(data.probationEndDate) : null,
+        confirmationDate: data.confirmationDate ? new Date(data.confirmationDate) : null,
+        dateOfLeaving: data.dateOfLeaving ? new Date(data.dateOfLeaving) : null,
+      },
+      include: {
+        organization: {
+          select: { id: true, name: true },
+        },
+        department: {
+          select: { id: true, name: true, code: true },
+        },
+        position: {
+          select: { id: true, title: true, code: true },
+        },
+        reportingManager: {
+          select: {
+            id: true,
+            employeeCode: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            isActive: true,
+            isEmailVerified: true,
+          },
+        },
+      },
+    });
+
+    // Return employee with temporary password if it was created
+    return {
+      ...employee,
+      temporaryPassword, // Include temporary password in response (only when new user was created)
+    };
+  }
+
+  /**
+   * Get all employees with filtering and pagination
+   * Supports RBAC field-level filtering for performance
+   * @param query - Query parameters including RBAC context
+   * @param selectFields - Fields to select (RBAC optimized)
+   * @param rbacContext - RBAC context from middleware (optional, can be passed via query)
+   */
+  async getAll(query: QueryEmployeesInput & { rbacContext?: any }, selectFields?: any) {
+    const page = parseInt(query.page || '1');
+    const limit = parseInt(query.limit || '20');
+    const skip = (page - 1) * limit;
+    const rbac = query.rbacContext;
+
+    const where: Prisma.EmployeeWhereInput = {
+      deletedAt: null, // Exclude soft-deleted employees
+    };
+
+    // RBAC: Apply organization-level filtering
+    // For HR_MANAGER and ORG_ADMIN (canViewAll=true), show all employees in their organization
+    // For other roles, also filter by organization
+    if (rbac?.organizationId) {
+      where.organizationId = rbac.organizationId;
+    } else if (query.organizationId) {
+      // Fallback to query parameter if RBAC context doesn't have organizationId
+      where.organizationId = query.organizationId;
+    }
+
+    // RBAC: MANAGER can only see their own team (subordinates)
+    // Priority: If manager has direct reports, show them regardless of department
+    // Only apply if restrictToReports is true AND managerEmployeeId is provided
+    if (rbac?.restrictToReports === true && query.managerEmployeeId) {
+      // Filter to show only employees who report to this manager
+      where.reportingManagerId = query.managerEmployeeId;
+      // Note: We prioritize direct reports over department restriction
+      // If a manager has direct reports in different departments, they should still see them
+    }
+
+    // RBAC: EMPLOYEE can only see their own data (self-service)
+    if (query.employeeId && rbac?.organizationId && !rbac?.canViewAll) {
+      // For EMPLOYEE role, only return their own record
+      where.id = query.employeeId;
+      where.organizationId = rbac.organizationId;
+    }
+
+    if (query.departmentId) {
+      where.departmentId = query.departmentId;
+    }
+
+    // RBAC: MANAGER with restrictToDepartment can only see their department
+    // BUT: Only apply if restrictToReports is false OR if manager has no direct reports
+    // This ensures managers with direct reports see them regardless of department
+    if (
+      rbac?.restrictToDepartment === true &&
+      query.managerDepartmentId &&
+      !(rbac?.restrictToReports === true && query.managerEmployeeId)
+    ) {
+      // Only apply department filter if NOT filtering by direct reports
+      where.departmentId = query.managerDepartmentId;
+    }
+
+    if (query.positionId) {
+      where.positionId = query.positionId;
+    }
+
+    if (query.reportingManagerId) {
+      where.reportingManagerId = query.reportingManagerId;
+    }
+
+    if (query.employmentType) {
+      where.employmentType = query.employmentType;
+    }
+
+    if (query.employeeStatus) {
+      where.employeeStatus = query.employeeStatus;
+    }
+
+    if (query.gender) {
+      where.gender = query.gender;
+    }
+
+    if (query.search) {
+      where.OR = [
+        { firstName: { contains: query.search, mode: 'insensitive' } },
+        { lastName: { contains: query.search, mode: 'insensitive' } },
+        { email: { contains: query.search, mode: 'insensitive' } },
+        { employeeCode: { contains: query.search, mode: 'insensitive' } },
+        { phone: { contains: query.search, mode: 'insensitive' } },
+      ];
+    }
+
+    // Build query with optional field selection for RBAC optimization
+    const queryConfig: any = {
+      where,
+      skip,
+      take: limit,
+      orderBy: {
+        [query.sortBy || 'firstName']: query.sortOrder || 'asc',
+      },
+    };
+
+    // Use select if provided (RBAC optimization), otherwise use include
+    if (selectFields) {
+      queryConfig.select = {
+        ...selectFields,
+        organization: {
+          select: { id: true, name: true },
+        },
+        department: {
+          select: { id: true, name: true, code: true },
+        },
+        position: {
+          select: { id: true, title: true, code: true, level: true },
+        },
+      };
+
+      // Add reportingManager only if allowed
+      if (selectFields.reportingManagerId) {
+        queryConfig.select.reportingManager = {
+          select: {
+            id: true,
+            employeeCode: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        };
+      }
+    } else {
+      // Default include for backward compatibility
+      queryConfig.include = {
+        organization: {
+          select: { id: true, name: true },
+        },
+        department: {
+          select: { id: true, name: true, code: true },
+        },
+        position: {
+          select: { id: true, title: true, code: true, level: true },
+        },
+        reportingManager: {
+          select: {
+            id: true,
+            employeeCode: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      };
+    }
+
+    const [employees, total] = await Promise.all([
+      prisma.employee.findMany(queryConfig),
+      prisma.employee.count({ where }),
+    ]);
+
+    return {
+      employees,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * Get employee by ID
+   */
+  async getById(id: string) {
+    const employee = await prisma.employee.findFirst({
+      where: {
+        id,
+        deletedAt: null,
+      },
+      include: {
+        organization: {
+          select: { id: true, name: true },
+        },
+        department: {
+          select: { id: true, name: true, code: true },
+        },
+        position: {
+          select: {
+            id: true,
+            title: true,
+            code: true,
+            level: true,
+            employmentType: true,
+          },
+        },
+        reportingManager: {
+          select: {
+            id: true,
+            employeeCode: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            position: {
+              select: { title: true },
+            },
+          },
+        },
+        subordinates: {
+          where: { deletedAt: null },
+          select: {
+            id: true,
+            employeeCode: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            employeeStatus: true,
+            position: {
+              select: { title: true },
+            },
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            isActive: true,
+            isEmailVerified: true,
+            lastLoginAt: true,
+          },
+        },
+      },
+    });
+
+    if (!employee) {
+      throw new AppError('Employee not found', 404);
+    }
+
+    return employee;
+  }
+
+  /**
+   * Update employee
+   */
+  async update(id: string, data: UpdateEmployeeInput) {
+    const existing = await prisma.employee.findFirst({
+      where: {
+        id,
+        deletedAt: null,
+      },
+    });
+
+    if (!existing) {
+      throw new AppError('Employee not found', 404);
+    }
+
+    // Check if employee code is unique (if changed)
+    if (data.employeeCode && data.employeeCode !== existing.employeeCode) {
+      const duplicate = await prisma.employee.findUnique({
+        where: { employeeCode: data.employeeCode },
+      });
+
+      if (duplicate) {
+        throw new AppError('Employee code already exists', 400);
+      }
+    }
+
+    // Check if email is unique (if changed)
+    if (data.email && data.email !== existing.email) {
+      const duplicate = await prisma.employee.findUnique({
+        where: { email: data.email },
+      });
+
+      if (duplicate) {
+        throw new AppError('Email already exists', 400);
+      }
+
+      // Update user email as well
+      await prisma.user.update({
+        where: { id: existing.userId },
+        data: { email: data.email },
+      });
+    }
+
+    // Check if department exists (if provided)
+    if (data.departmentId !== undefined && data.departmentId) {
+      const department = await prisma.department.findUnique({
+        where: { id: data.departmentId },
+      });
+
+      if (!department) {
+        throw new AppError('Department not found', 404);
+      }
+
+      if (department.organizationId !== existing.organizationId) {
+        throw new AppError('Department must belong to the same organization', 400);
+      }
+    }
+
+    // Check if position exists (if provided)
+    if (data.positionId !== undefined && data.positionId) {
+      const position = await prisma.jobPosition.findUnique({
+        where: { id: data.positionId },
+      });
+
+      if (!position) {
+        throw new AppError('Position not found', 404);
+      }
+
+      if (position.organizationId !== existing.organizationId) {
+        throw new AppError('Position must belong to the same organization', 400);
+      }
+    }
+
+    // Check if reporting manager exists (if provided)
+    if (data.reportingManagerId !== undefined && data.reportingManagerId) {
+      const manager = await prisma.employee.findUnique({
+        where: { id: data.reportingManagerId },
+      });
+
+      if (!manager) {
+        throw new AppError('Reporting manager not found', 404);
+      }
+
+      if (manager.organizationId !== existing.organizationId) {
+        throw new AppError('Reporting manager must belong to the same organization', 400);
+      }
+
+      // Prevent setting self as manager
+      if (data.reportingManagerId === id) {
+        throw new AppError('Employee cannot be their own manager', 400);
+      }
+
+      // Prevent circular reference
+      const isCircular = await this.hasCircularReference(id, data.reportingManagerId);
+      if (isCircular) {
+        throw new AppError('Cannot set manager (circular reference detected)', 400);
+      }
+    }
+
+    // Extract role from data (it's for User, not Employee)
+    const { role, ...employeeData } = data;
+
+    // Update user role if provided (only ORG_ADMIN and HR_MANAGER can do this)
+    if (role && existing.userId) {
+      await prisma.user.update({
+        where: { id: existing.userId },
+        data: { role },
+      });
+    }
+
+    // Update employee (without role field)
+    const updated = await prisma.employee.update({
+      where: { id },
+      data: {
+        ...employeeData,
+        dateOfBirth: employeeData.dateOfBirth ? new Date(employeeData.dateOfBirth) : undefined,
+        dateOfJoining: employeeData.dateOfJoining ? new Date(employeeData.dateOfJoining) : undefined,
+        probationEndDate: employeeData.probationEndDate ? new Date(employeeData.probationEndDate) : undefined,
+        confirmationDate: employeeData.confirmationDate ? new Date(employeeData.confirmationDate) : undefined,
+        dateOfLeaving: employeeData.dateOfLeaving ? new Date(employeeData.dateOfLeaving) : undefined,
+      },
+      include: {
+        organization: {
+          select: { id: true, name: true },
+        },
+        department: {
+          select: { id: true, name: true, code: true },
+        },
+        position: {
+          select: { id: true, title: true, code: true },
+        },
+        reportingManager: {
+          select: {
+            id: true,
+            employeeCode: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    return updated;
+  }
+
+  /**
+   * Delete employee (soft delete)
+   */
+  async delete(id: string) {
+    const employee = await prisma.employee.findFirst({
+      where: {
+        id,
+        deletedAt: null,
+      },
+      include: {
+        subordinates: {
+          where: { deletedAt: null },
+        },
+        managedDepartments: true,
+      },
+    });
+
+    if (!employee) {
+      throw new AppError('Employee not found', 404);
+    }
+
+    // Check if employee has subordinates
+    if (employee.subordinates.length > 0) {
+      throw new AppError(
+        `Cannot delete employee with ${employee.subordinates.length} subordinate(s). Please reassign subordinates first.`,
+        400
+      );
+    }
+
+    // Check if employee manages any departments
+    if (employee.managedDepartments.length > 0) {
+      throw new AppError(
+        `Cannot delete employee who manages ${employee.managedDepartments.length} department(s). Please reassign department manager first.`,
+        400
+      );
+    }
+
+    // Soft delete
+    await prisma.employee.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        employeeStatus: 'TERMINATED',
+      },
+    });
+
+    // Deactivate user account
+    await prisma.user.update({
+      where: { id: employee.userId },
+      data: { isActive: false },
+    });
+
+    return { message: 'Employee deleted successfully' };
+  }
+
+  /**
+   * Get employee hierarchy (reporting structure)
+   */
+  async getHierarchy(id: string) {
+    const employee = await this.getById(id);
+
+    // Get all subordinates recursively
+    const buildTree = async (empId: string, level: number = 0): Promise<any> => {
+      const emp = await prisma.employee.findFirst({
+        where: {
+          id: empId,
+          deletedAt: null,
+        },
+        include: {
+          position: {
+            select: { title: true, level: true },
+          },
+          department: {
+            select: { name: true },
+          },
+          subordinates: {
+            where: { deletedAt: null },
+            select: {
+              id: true,
+              employeeCode: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              employeeStatus: true,
+            },
+          },
+        },
+      });
+
+      if (!emp) return null;
+
+      const children = await Promise.all(
+        emp.subordinates.map((sub) => buildTree(sub.id, level + 1))
+      );
+
+      return {
+        id: emp.id,
+        employeeCode: emp.employeeCode,
+        firstName: emp.firstName,
+        lastName: emp.lastName,
+        email: emp.email,
+        position: emp.position,
+        department: emp.department,
+        employeeStatus: emp.employeeStatus,
+        level,
+        children: children.filter((c) => c !== null),
+      };
+    };
+
+    const tree = await buildTree(id);
+
+    return {
+      employee,
+      hierarchy: tree,
+    };
+  }
+
+  /**
+   * Check for circular reference in reporting hierarchy
+   */
+  private async hasCircularReference(employeeId: string, managerId: string): Promise<boolean> {
+    const manager = await prisma.employee.findUnique({
+      where: { id: managerId },
+      select: { reportingManagerId: true },
+    });
+
+    if (!manager || !manager.reportingManagerId) {
+      return false;
+    }
+
+    if (manager.reportingManagerId === employeeId) {
+      return true;
+    }
+
+    return this.hasCircularReference(employeeId, manager.reportingManagerId);
+  }
+
+  /**
+   * Get employee credentials for ORG_ADMIN
+   * Returns list of employees with their emails and ability to reset passwords
+   */
+  async getEmployeeCredentials(organizationId: string) {
+    const employees = await prisma.employee.findMany({
+      where: {
+        organizationId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        employeeCode: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        employeeStatus: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            isActive: true,
+            isEmailVerified: true,
+            createdAt: true,
+          },
+        },
+        department: {
+          select: {
+            name: true,
+          },
+        },
+        position: {
+          select: {
+            title: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    return employees.map((emp) => ({
+      id: emp.id,
+      employeeCode: emp.employeeCode,
+      name: `${emp.firstName} ${emp.lastName}`,
+      email: emp.email,
+      employeeStatus: emp.employeeStatus,
+      department: emp.department?.name || 'N/A',
+      position: emp.position?.title || 'N/A',
+      role: emp.user?.role || 'N/A',
+      isActive: emp.user?.isActive ?? false,
+      isEmailVerified: emp.user?.isEmailVerified ?? false,
+      accountCreated: emp.user?.createdAt || null,
+    }));
+  }
+
+  /**
+   * Get employee statistics
+   */
+  async getStatistics(organizationId: string) {
+    const [
+      totalEmployees,
+      activeEmployees,
+      employeesByDepartment,
+      employeesByPosition,
+      employeesByStatus,
+      employeesByType,
+      recentHires,
+      upcomingProbationEnds,
+    ] = await Promise.all([
+      prisma.employee.count({
+        where: {
+          organizationId,
+          deletedAt: null,
+        },
+      }),
+      prisma.employee.count({
+        where: {
+          organizationId,
+          deletedAt: null,
+          employeeStatus: 'ACTIVE',
+        },
+      }),
+      prisma.employee.groupBy({
+        by: ['departmentId'],
+        where: {
+          organizationId,
+          deletedAt: null,
+        },
+        _count: true,
+      }),
+      prisma.employee.groupBy({
+        by: ['positionId'],
+        where: {
+          organizationId,
+          deletedAt: null,
+        },
+        _count: true,
+      }),
+      prisma.employee.groupBy({
+        by: ['employeeStatus'],
+        where: {
+          organizationId,
+          deletedAt: null,
+        },
+        _count: true,
+      }),
+      prisma.employee.groupBy({
+        by: ['employmentType'],
+        where: {
+          organizationId,
+          deletedAt: null,
+        },
+        _count: true,
+      }),
+      prisma.employee.count({
+        where: {
+          organizationId,
+          deletedAt: null,
+          dateOfJoining: {
+            gte: new Date(new Date().setMonth(new Date().getMonth() - 1)), // Last month
+          },
+        },
+      }),
+      prisma.employee.count({
+        where: {
+          organizationId,
+          deletedAt: null,
+          probationEndDate: {
+            gte: new Date(),
+            lte: new Date(new Date().setMonth(new Date().getMonth() + 1)), // Next month
+          },
+        },
+      }),
+    ]);
+
+    return {
+      totalEmployees,
+      activeEmployees,
+      employeesByDepartment,
+      employeesByPosition,
+      employeesByStatus,
+      employeesByType,
+      recentHires,
+      upcomingProbationEnds,
+    };
+  }
+}
+
+export const employeeService = new EmployeeService();
