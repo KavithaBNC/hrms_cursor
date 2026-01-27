@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useDepartmentStore } from '../store/departmentStore';
 import { useAuthStore } from '../store/authStore';
 import { Department } from '../services/department.service';
 import Modal from '../components/common/Modal';
 import DepartmentForm from '../components/departments/DepartmentForm';
 import DepartmentTree from '../components/departments/DepartmentTree';
+import AppHeader from '../components/layout/AppHeader';
 
 export default function DepartmentsPage() {
-  const { user, loadUser } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, loadUser, logout } = useAuthStore();
+  const organizationName = user?.employee?.organization?.name;
   const { departments, loading, error, fetchDepartments, deleteDepartment } = useDepartmentStore();
   const [view, setView] = useState<'list' | 'tree'>('list');
   const [searchTerm, setSearchTerm] = useState('');
@@ -15,8 +19,8 @@ export default function DepartmentsPage() {
   const [editingDepartment, setEditingDepartment] = useState<Department | null>(null);
   const [loadingUser, setLoadingUser] = useState(false);
 
-  // Get organizationId from logged-in user
-  const organizationId = user?.employee?.organizationId;
+  // Get organizationId from logged-in user (check both possible shapes)
+  const organizationId = user?.employee?.organizationId || user?.employee?.organization?.id;
 
   // Try to load user data if organizationId is missing
   useEffect(() => {
@@ -34,7 +38,7 @@ export default function DepartmentsPage() {
 
   useEffect(() => {
     if (organizationId) {
-      fetchDepartments(organizationId);
+      fetchDepartments(organizationId, { listView: true });
     }
   }, [organizationId, fetchDepartments]);
 
@@ -68,7 +72,7 @@ export default function DepartmentsPage() {
     setShowForm(false);
     setEditingDepartment(null);
     if (organizationId) {
-      fetchDepartments(organizationId);
+      fetchDepartments(organizationId, { listView: true });
     }
   };
 
@@ -77,17 +81,25 @@ export default function DepartmentsPage() {
     setEditingDepartment(null);
   };
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
   // Show error if no organizationId (after trying to load user data)
   if (!organizationId && !loadingUser) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+        <AppHeader title="Departments" onLogout={handleLogout} />
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
         <div className="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-lg">
-          <p className="font-semibold">Unable to load organization data</p>
-          <p className="text-sm mt-1">Please ensure you are logged in with an employee account that has an associated organization.</p>
-          {user?.role === 'ORG_ADMIN' && (
-            <p className="text-sm mt-2 font-medium">Note: If you are an Organization Admin, please contact HRMS Administrator to ensure your employee profile is properly set up.</p>
-          )}
-        </div>
+            <p className="font-semibold">Unable to load organization data</p>
+            <p className="text-sm mt-1">Please ensure you are logged in with an employee account that has an associated organization.</p>
+            {user?.role === 'ORG_ADMIN' && (
+              <p className="text-sm mt-2 font-medium">Note: If you are an Organization Admin, please contact HRMS Administrator to ensure your employee profile is properly set up.</p>
+            )}
+          </div>
+        </main>
       </div>
     );
   }
@@ -95,22 +107,32 @@ export default function DepartmentsPage() {
   // Show loading while fetching user data
   if (loadingUser) {
     return (
-      <div className="container mx-auto px-4 py-8">
+      <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+        <AppHeader title="Departments" onLogout={handleLogout} />
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
         <div className="text-center py-12">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          <p className="mt-4 text-gray-600">Loading user data...</p>
-        </div>
+            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <p className="mt-4 text-gray-600">Loading user data...</p>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Departments</h1>
-        <p className="text-gray-600">Manage your organization's departments</p>
-      </div>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader
+        title="Departments"
+        subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+        onLogout={handleLogout}
+      />
+
+      {/* Main Content */}
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Title */}
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold text-gray-900">Manage your organization's departments</h2>
+        </div>
 
       {/* Actions Bar */}
       <div className="bg-white rounded-lg shadow p-4 mb-6">
@@ -122,7 +144,7 @@ export default function DepartmentsPage() {
               placeholder="Search departments..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
 
@@ -167,7 +189,7 @@ export default function DepartmentsPage() {
           <p className="font-semibold">Error loading departments</p>
           <p className="text-sm mt-1">{error}</p>
           <button
-            onClick={() => organizationId && fetchDepartments(organizationId)}
+            onClick={() => organizationId && fetchDepartments(organizationId, { listView: true })}
             className="mt-2 text-sm underline hover:no-underline"
           >
             Try again
@@ -175,11 +197,33 @@ export default function DepartmentsPage() {
         </div>
       )}
 
-      {/* Loading State */}
+      {/* Loading State - skeleton table for faster perceived load */}
       {loading && (
-        <div className="text-center py-12">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          <p className="mt-4 text-gray-600">Loading departments...</p>
+        <div className="bg-white rounded-lg shadow overflow-hidden">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Manager</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employees</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <tr key={i}>
+                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-32 animate-pulse" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-16 animate-pulse" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-24 animate-pulse" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-8 animate-pulse" /></td>
+                  <td className="px-6 py-4"><div className="h-5 bg-gray-200 rounded-full w-14 animate-pulse" /></td>
+                  <td className="px-6 py-4 text-right"><div className="h-4 bg-gray-200 rounded w-20 ml-auto animate-pulse" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -304,6 +348,7 @@ export default function DepartmentsPage() {
           onCancel={handleFormCancel}
         />
       </Modal>
+      </main>
     </div>
   );
 }

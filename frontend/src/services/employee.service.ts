@@ -133,6 +133,7 @@ export interface EmployeeQuery {
   limit?: number;
   sortBy?: 'firstName' | 'lastName' | 'employeeCode' | 'dateOfJoining' | 'createdAt';
   sortOrder?: 'asc' | 'desc';
+  listView?: boolean;
 }
 
 const employeeService = {

@@ -1,11 +1,18 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import permissionService, { Permission, RolePermission } from '../services/permission.service';
+import AppHeader from '../components/layout/AppHeader';
 
 type UserRole = 'SUPER_ADMIN' | 'ORG_ADMIN' | 'HR_MANAGER' | 'MANAGER' | 'EMPLOYEE';
 
 const PermissionsPage = () => {
-  const { user } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, logout } = useAuthStore();
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<Permission[]>([]);
@@ -153,31 +160,23 @@ const PermissionsPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Permission Management</h1>
-              <p className="text-sm text-gray-600 mt-1">
-                Manage role permissions dynamically
-              </p>
-            </div>
-            <div className="flex space-x-3">
-              <button
-                onClick={() => setShowAssignModal(true)}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-              >
-                Assign Permissions
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader
+        title="Permission Management"
+        subtitle="Manage role permissions dynamically"
+        onLogout={handleLogout}
+      />
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-6 flex justify-end">
+          <button
+            onClick={() => setShowAssignModal(true)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+          >
+            Assign Permissions
+          </button>
+        </div>
         {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
             <p className="text-red-800 text-sm">{error}</p>
@@ -260,7 +259,7 @@ const PermissionsPage = () => {
             <select
               value={selectedModule}
               onChange={(e) => setSelectedModule(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="all">All Modules</option>
               {modules.map((module) => (

@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useEmployeeStore } from '../store/employeeStore';
 import { useAuthStore } from '../store/authStore';
-import { useDepartmentStore } from '../store/departmentStore';
 import { Employee } from '../services/employee.service';
 import employeeService from '../services/employee.service';
 import api from '../services/api';
 import Modal from '../components/common/Modal';
 import EmployeeForm from '../components/employees/EmployeeForm';
+import AppHeader from '../components/layout/AppHeader';
 import { canCreateEmployee, canUpdateEmployee, canDeleteEmployee } from '../utils/rbac';
 
 export default function EmployeesPage() {
-  const { user, loadUser } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, loadUser, logout } = useAuthStore();
+  const organizationName = user?.employee?.organization?.name;
   const { employees, pagination, loading, error, fetchEmployees, deleteEmployee } = useEmployeeStore();
-  const { fetchDepartments } = useDepartmentStore();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [departmentFilter, _setDepartmentFilter] = useState<string>('ALL');
@@ -31,8 +33,8 @@ export default function EmployeesPage() {
   const [changingRole, setChangingRole] = useState<string | null>(null);
   const [roleChangeModal, setRoleChangeModal] = useState<{ employeeId: string; email: string; name: string; currentRole: string } | null>(null);
 
-  // Get organizationId from logged-in user
-  const organizationId = user?.employee?.organizationId;
+  // Get organizationId from logged-in user (check both possible shapes)
+  const organizationId = user?.employee?.organizationId || user?.employee?.organization?.id;
 
   // Try to load user data if organizationId is missing (only once)
   useEffect(() => {
@@ -61,34 +63,20 @@ export default function EmployeesPage() {
   const canCreate = canCreateEmployee(user?.role);
   const canUpdate = canUpdateEmployee(user?.role);
   const canDelete = canDeleteEmployee(user?.role);
+  const canManageCredentials = user?.role === 'ORG_ADMIN' || user?.role === 'HR_MANAGER';
 
+  // Defer department fetch until form is opened (EmployeeForm fetches on mount when modal opens)
   useEffect(() => {
-    if (organizationId) {
-      fetchDepartments(organizationId);
-    }
-  }, [organizationId, fetchDepartments]);
-
-  useEffect(() => {
-    if (!organizationId) return; // Don't fetch if organizationId is not available
-    
+    if (!organizationId) return;
     const params: any = {
       organizationId,
       page: currentPage,
       limit: 20,
+      listView: true,
     };
-
-    if (searchTerm) {
-      params.search = searchTerm;
-    }
-
-    if (statusFilter !== 'ALL') {
-      params.employeeStatus = statusFilter;
-    }
-
-    if (departmentFilter !== 'ALL') {
-      params.departmentId = departmentFilter;
-    }
-
+    if (searchTerm) params.search = searchTerm;
+    if (statusFilter !== 'ALL') params.employeeStatus = statusFilter;
+    if (departmentFilter !== 'ALL') params.departmentId = departmentFilter;
     fetchEmployees(params);
   }, [organizationId, currentPage, searchTerm, statusFilter, departmentFilter, fetchEmployees]);
 
@@ -120,6 +108,7 @@ export default function EmployeesPage() {
       organizationId,
       page: currentPage,
       limit: 20,
+      listView: true,
     };
     if (searchTerm) params.search = searchTerm;
     if (statusFilter !== 'ALL') params.employeeStatus = statusFilter;
@@ -130,6 +119,11 @@ export default function EmployeesPage() {
   const handleFormCancel = () => {
     setShowForm(false);
     setEditingEmployee(null);
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
   };
 
   const getStatusBadgeColor = (status: string) => {
@@ -192,7 +186,6 @@ export default function EmployeesPage() {
   }
 
   const isOrgAdmin = user?.role === 'ORG_ADMIN';
-  const canManageCredentials = user?.role === 'ORG_ADMIN' || user?.role === 'HR_MANAGER';
 
   // Fetch credentials when ORG_ADMIN or HR_MANAGER opens credentials view
   useEffect(() => {
@@ -267,27 +260,34 @@ export default function EmployeesPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="mb-8 flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Employee Directory</h1>
-          <p className="text-gray-600">Manage and view all employees</p>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader
+        title="Employee Directory"
+        subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+        onLogout={handleLogout}
+      />
+
+      {/* Main Content */}
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Title and Actions */}
+        <div className="mb-8 flex justify-between items-center">
+          <div>
+            <h2 className="text-xl font-semibold text-gray-900">Manage and view all employees</h2>
+          </div>
+          {isOrgAdmin && (
+            <button
+              onClick={() => {
+                setShowCredentials(!showCredentials);
+                if (!showCredentials) {
+                  fetchCredentials();
+                }
+              }}
+              className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-medium"
+            >
+              {showCredentials ? '📋 View Employees' : '🔐 View Credentials'}
+            </button>
+          )}
         </div>
-        {isOrgAdmin && (
-          <button
-            onClick={() => {
-              setShowCredentials(!showCredentials);
-              if (!showCredentials) {
-                fetchCredentials();
-              }
-            }}
-            className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-medium"
-          >
-            {showCredentials ? '📋 View Employees' : '🔐 View Credentials'}
-          </button>
-        )}
-      </div>
 
       {/* Employee Credentials View (ORG_ADMIN only) */}
       {showCredentials && isOrgAdmin && (
@@ -485,7 +485,7 @@ export default function EmployeesPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Enter new password (min 8 characters)"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
                 <p className="text-xs text-gray-500 mt-1">
                   Password must be at least 8 characters
@@ -500,7 +500,7 @@ export default function EmployeesPage() {
                   setNewPassword('');
                   setShowNewPassword(null);
                 }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition"
+                className="px-4 py-2 border border-black rounded-lg text-gray-700 hover:bg-gray-50 transition"
               >
                 {showNewPassword ? 'Close' : 'Cancel'}
               </button>
@@ -542,7 +542,7 @@ export default function EmployeesPage() {
               <select
                 id="newRole"
                 defaultValue={roleChangeModal.currentRole}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 <option value="EMPLOYEE">EMPLOYEE</option>
                 <option value="MANAGER">MANAGER</option>
@@ -558,7 +558,7 @@ export default function EmployeesPage() {
             <div className="flex justify-end space-x-3 mt-6">
               <button
                 onClick={() => setRoleChangeModal(null)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition"
+                className="px-4 py-2 border border-black rounded-lg text-gray-700 hover:bg-gray-50 transition"
               >
                 Cancel
               </button>
@@ -595,7 +595,7 @@ export default function EmployeesPage() {
               placeholder="Search by name, email, or employee code..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
 
@@ -604,7 +604,7 @@ export default function EmployeesPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="ALL">All Status</option>
               <option value="ACTIVE">Active</option>
@@ -666,7 +666,7 @@ export default function EmployeesPage() {
           <button
             onClick={() => {
               if (organizationId) {
-                const params: any = { organizationId, page: currentPage, limit: 20 };
+                const params: any = { organizationId, page: currentPage, limit: 20, listView: true };
                 if (searchTerm) params.search = searchTerm;
                 if (statusFilter !== 'ALL') params.employeeStatus = statusFilter;
                 if (departmentFilter !== 'ALL') params.departmentId = departmentFilter;
@@ -680,11 +680,35 @@ export default function EmployeesPage() {
         </div>
       )}
 
-      {/* Loading State */}
+      {/* Loading State - skeleton table for faster perceived load */}
       {!showCredentials && loading && (
-        <div className="text-center py-12">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          <p className="mt-4 text-gray-600">Loading employees...</p>
+        <div className="bg-white rounded-lg shadow overflow-hidden">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employee</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Position</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+                <tr key={i}>
+                  <td className="px-6 py-4"><div className="flex items-center gap-3"><div className="h-10 w-10 bg-gray-200 rounded-full animate-pulse" /><div className="h-4 bg-gray-200 rounded w-28 animate-pulse" /></div></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-16 animate-pulse" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-24 animate-pulse" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-20 animate-pulse" /></td>
+                  <td className="px-6 py-4"><div className="h-5 bg-gray-200 rounded-full w-14 animate-pulse" /></td>
+                  <td className="px-6 py-4"><div className="h-4 bg-gray-200 rounded w-20 animate-pulse" /></td>
+                  <td className="px-6 py-4 text-right"><div className="h-4 bg-gray-200 rounded w-16 ml-auto animate-pulse" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -805,14 +829,14 @@ export default function EmployeesPage() {
                 <button
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
-                  className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  className="relative inline-flex items-center px-4 py-2 border border-black text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
                 >
                   Previous
                 </button>
                 <button
                   onClick={() => setCurrentPage(p => Math.min(pagination.totalPages, p + 1))}
                   disabled={currentPage === pagination.totalPages}
-                  className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
+                  className="ml-3 relative inline-flex items-center px-4 py-2 border border-black text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
                 >
                   Next
                 </button>
@@ -832,17 +856,17 @@ export default function EmployeesPage() {
                     <button
                       onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                       disabled={currentPage === 1}
-                      className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
+                      className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-black bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
                     >
                       Previous
                     </button>
-                    <span className="relative inline-flex items-center px-4 py-2 border border-gray-300 bg-white text-sm font-medium text-gray-700">
+                    <span className="relative inline-flex items-center px-4 py-2 border border-black bg-white text-sm font-medium text-gray-700">
                       Page {currentPage} of {pagination.totalPages}
                     </span>
                     <button
                       onClick={() => setCurrentPage(p => Math.min(pagination.totalPages, p + 1))}
                       disabled={currentPage === pagination.totalPages}
-                      className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
+                      className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-black bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
                     >
                       Next
                     </button>
@@ -870,6 +894,7 @@ export default function EmployeesPage() {
           />
         )}
       </Modal>
+      </main>
     </div>
   );
 }

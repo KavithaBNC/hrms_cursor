@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import ProtectedRoute from './components/common/ProtectedRoute';
+import DashboardLayout from './components/layout/DashboardLayout';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -44,12 +45,14 @@ function App() {
           />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
-          {/* Protected Routes - Require authentication */}
+          {/* Protected Routes - Require authentication, with sidebar layout */}
           <Route
             path="/dashboard"
             element={
               <ProtectedRoute>
-                <DashboardPage />
+                <DashboardLayout>
+                  <DashboardPage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -57,7 +60,9 @@ function App() {
             path="/profile"
             element={
               <ProtectedRoute>
-                <ProfilePage />
+                <DashboardLayout>
+                  <ProfilePage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -65,7 +70,9 @@ function App() {
             path="/departments"
             element={
               <ProtectedRoute>
-                <DepartmentsPage />
+                <DashboardLayout>
+                  <DepartmentsPage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -73,7 +80,9 @@ function App() {
             path="/employees"
             element={
               <ProtectedRoute>
-                <EmployeesPage />
+                <DashboardLayout>
+                  <EmployeesPage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -81,7 +90,9 @@ function App() {
             path="/positions"
             element={
               <ProtectedRoute>
-                <PositionsPage />
+                <DashboardLayout>
+                  <PositionsPage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -89,7 +100,9 @@ function App() {
             path="/attendance"
             element={
               <ProtectedRoute>
-                <AttendancePage />
+                <DashboardLayout>
+                  <AttendancePage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -97,7 +110,9 @@ function App() {
             path="/leave"
             element={
               <ProtectedRoute>
-                <LeavePage />
+                <DashboardLayout>
+                  <LeavePage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -105,7 +120,9 @@ function App() {
             path="/payroll"
             element={
               <ProtectedRoute>
-                <PayrollPage />
+                <DashboardLayout>
+                  <PayrollPage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -113,7 +130,9 @@ function App() {
             path="/salary-structures"
             element={
               <ProtectedRoute>
-                <SalaryStructurePage />
+                <DashboardLayout>
+                  <SalaryStructurePage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -121,7 +140,9 @@ function App() {
             path="/employee-salaries"
             element={
               <ProtectedRoute>
-                <EmployeeSalariesPage />
+                <DashboardLayout>
+                  <EmployeeSalariesPage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -129,7 +150,9 @@ function App() {
             path="/organizations"
             element={
               <ProtectedRoute>
-                <OrganizationsPage />
+                <DashboardLayout>
+                  <OrganizationsPage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />
@@ -137,7 +160,9 @@ function App() {
             path="/permissions"
             element={
               <ProtectedRoute>
-                <PermissionsPage />
+                <DashboardLayout>
+                  <PermissionsPage />
+                </DashboardLayout>
               </ProtectedRoute>
             }
           />

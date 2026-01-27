@@ -43,10 +43,10 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+    <div className="flex items-center justify-center min-h-screen" style={{ backgroundColor: '#f0f4f8' }}>
       <div className="w-full max-w-md">
-        <div className="bg-white shadow-2xl rounded-2xl px-8 py-10">
-          <div className="text-center mb-8">
+        <div className="bg-white shadow-lg rounded-2xl px-8 py-10">
+          <div className="mb-8">
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome Back</h1>
             <p className="text-gray-600">Sign in to your HRMS account</p>
           </div>
@@ -61,7 +61,7 @@ const LoginPage = () => {
             <div className="mb-6">
               <label
                 htmlFor="email"
-                className="block text-gray-700 text-sm font-semibold mb-2"
+                className="block text-gray-800 text-sm font-medium mb-2"
               >
                 Email Address
               </label>
@@ -69,10 +69,10 @@ const LoginPage = () => {
                 {...register('email')}
                 type="email"
                 id="email"
-                className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
-                  errors.email ? 'border-red-500' : 'border-gray-300'
+                className={`w-full px-4 py-3 bg-white text-gray-900 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition ${
+                  errors.email ? 'border-red-500 focus:border-red-500' : 'border-gray-300'
                 }`}
-                placeholder="Enter your email"
+                placeholder="name@company.com"
                 disabled={isLoading}
               />
               {errors.email && (
@@ -83,7 +83,7 @@ const LoginPage = () => {
             <div className="mb-6">
               <label
                 htmlFor="password"
-                className="block text-gray-700 text-sm font-semibold mb-2"
+                className="block text-gray-800 text-sm font-medium mb-2"
               >
                 Password
               </label>
@@ -91,10 +91,10 @@ const LoginPage = () => {
                 {...register('password')}
                 type="password"
                 id="password"
-                className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
-                  errors.password ? 'border-red-500' : 'border-gray-300'
+                className={`w-full px-4 py-3 bg-white text-gray-900 border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition ${
+                  errors.password ? 'border-red-500 focus:border-red-500' : 'border-gray-300'
                 }`}
-                placeholder="Enter your password"
+                placeholder="********"
                 disabled={isLoading}
               />
               {errors.password && (
@@ -104,21 +104,25 @@ const LoginPage = () => {
 
             <div className="flex items-center justify-between mb-6">
               <label className="flex items-center">
-                <input type="checkbox" className="mr-2 h-4 w-4 text-blue-600" />
-                <span className="text-sm text-gray-600">Remember me</span>
+                <input type="checkbox" className="mr-2 h-4 w-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500" />
+                <span className="text-sm text-gray-800">Remember me</span>
               </label>
               <Link
                 to="/forgot-password"
-                className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                className="text-sm font-medium"
+                style={{ color: '#5E3BEE' }}
               >
-                Forgot Password?
+                Forgot password?
               </Link>
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full text-white font-semibold py-3 rounded-lg transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ backgroundColor: 'rgb(37, 99, 235)' }}
+              onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = 'rgb(29, 78, 216)')}
+              onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = 'rgb(37, 99, 235)')}
             >
               {isLoading ? (
                 <span className="flex items-center justify-center">
@@ -153,22 +157,18 @@ const LoginPage = () => {
           <div className="mt-8 text-center">
             <p className="text-sm text-gray-600">
               Don't have an account?{' '}
-              <Link to="/register" className="text-blue-600 hover:text-blue-700 font-semibold">
+              <Link to="/register" className="font-semibold" style={{ color: '#5E3BEE' }}>
                 Sign Up
               </Link>
             </p>
           </div>
 
-          <div className="mt-6 text-center">
-            <Link to="/" className="text-sm text-gray-500 hover:text-gray-700">
-              ← Back to Home
-            </Link>
+          <div className="mt-8 text-center">
+            <p className="text-sm text-gray-500">
+              HRMS Portal 2026
+            </p>
           </div>
         </div>
-
-        <p className="text-center text-gray-600 text-sm mt-8">
-          HRMS Portal 2026 - Phase 1: Authentication
-        </p>
       </div>
     </div>
   );

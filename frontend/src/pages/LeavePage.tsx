@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuthStore } from '../store/authStore';
+import AppHeader from '../components/layout/AppHeader';
 
 interface LeaveRequest {
   id: string;
@@ -33,7 +34,9 @@ interface LeaveType {
 }
 
 const LeavePage = () => {
-  const { user } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, logout } = useAuthStore();
+  const organizationName = user?.employee?.organization?.name;
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -379,50 +382,21 @@ const LeavePage = () => {
     }
   };
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <div className="flex items-center space-x-4">
-            <Link
-              to="/dashboard"
-              className="text-blue-600 hover:text-blue-700 font-medium"
-            >
-              ← Back to Dashboard
-            </Link>
-            <h1 className="text-2xl font-bold text-gray-900">Leave Management</h1>
-          </div>
-          <div className="flex space-x-4">
-            <Link
-              to="/attendance"
-              className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition"
-            >
-              Attendance
-            </Link>
-            {canManageLeaveTypes && (
-              <button
-                onClick={() => {
-                  setShowLeaveTypeForm(!showLeaveTypeForm);
-                  setError(null);
-                }}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
-              >
-                {showLeaveTypeForm ? 'Cancel' : '+ Create Leave Type'}
-              </button>
-            )}
-            <button
-              onClick={() => setShowApplyForm(!showApplyForm)}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-            >
-              {showApplyForm ? 'Cancel' : 'Apply for Leave'}
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader
+        title="Leave Management"
+        subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+        onLogout={handleLogout}
+      />
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
         {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
             <p className="text-red-800 text-sm">{error}</p>
@@ -443,7 +417,7 @@ const LeavePage = () => {
                     type="text"
                     value={leaveTypeFormData.name}
                     onChange={(e) => setLeaveTypeFormData({ ...leaveTypeFormData, name: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="e.g., Annual Leave"
                     required
                   />
@@ -456,7 +430,7 @@ const LeavePage = () => {
                     type="text"
                     value={leaveTypeFormData.code}
                     onChange={(e) => setLeaveTypeFormData({ ...leaveTypeFormData, code: e.target.value.toUpperCase() })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="e.g., AL"
                     required
                     maxLength={10}
@@ -470,7 +444,7 @@ const LeavePage = () => {
                     value={leaveTypeFormData.description}
                     onChange={(e) => setLeaveTypeFormData({ ...leaveTypeFormData, description: e.target.value })}
                     rows={2}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full min-h-[2.5rem] px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="Description of the leave type..."
                   />
                 </div>
@@ -482,7 +456,7 @@ const LeavePage = () => {
                     type="number"
                     value={leaveTypeFormData.defaultDaysPerYear}
                     onChange={(e) => setLeaveTypeFormData({ ...leaveTypeFormData, defaultDaysPerYear: parseInt(e.target.value) || 0 })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="e.g., 20"
                     min="0"
                     max="365"
@@ -494,7 +468,7 @@ const LeavePage = () => {
                     id="isPaid"
                     checked={leaveTypeFormData.isPaid}
                     onChange={(e) => setLeaveTypeFormData({ ...leaveTypeFormData, isPaid: e.target.checked })}
-                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-black rounded"
                   />
                   <label htmlFor="isPaid" className="ml-2 block text-sm text-gray-700">
                     Paid Leave
@@ -527,7 +501,7 @@ const LeavePage = () => {
                   <select
                     value={formData.leaveTypeId}
                     onChange={(e) => setFormData({ ...formData, leaveTypeId: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                     disabled={loadingTypes}
                   >
@@ -565,7 +539,7 @@ const LeavePage = () => {
                     type="date"
                     value={formData.startDate}
                     onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   />
                 </div>
@@ -577,7 +551,7 @@ const LeavePage = () => {
                     type="date"
                     value={formData.endDate}
                     onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   />
                 </div>
@@ -592,7 +566,7 @@ const LeavePage = () => {
                     value={formData.reason}
                     onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
                     rows={3}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full min-h-[2.5rem] px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="Enter reason for leave (minimum 10 characters)..."
                     required
                     minLength={10}
@@ -605,7 +579,22 @@ const LeavePage = () => {
                   </p>
                 </div>
               </div>
-              <div className="mt-4 flex justify-end">
+              <div className="mt-4 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowApplyForm(false);
+                    setFormData({
+                      leaveTypeId: '',
+                      startDate: '',
+                      endDate: '',
+                      reason: '',
+                    });
+                  }}
+                  className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition"
+                >
+                  Cancel
+                </button>
                 <button
                   type="submit"
                   disabled={submitting}
@@ -630,6 +619,14 @@ const LeavePage = () => {
                   : 'My Leave Requests'}
               </h2>
               <div className="flex items-center space-x-4">
+                {!showApplyForm && (
+                  <button
+                    onClick={() => setShowApplyForm(true)}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium"
+                  >
+                    + Apply Leave
+                  </button>
+                )}
                 {(isManager || isHRManager || isOrgAdmin) && (
                   <>
                     <div className="flex bg-gray-100 rounded-lg p-1">

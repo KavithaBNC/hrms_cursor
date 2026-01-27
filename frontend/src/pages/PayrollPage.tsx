@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import AppHeader from '../components/layout/AppHeader';
 import { useAuthStore } from '../store/authStore';
 import {
   payrollCycleService,
@@ -282,43 +283,15 @@ const PayrollPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Payroll Management</h1>
-            {organizationName && (
-              <p className="text-sm text-gray-600 mt-1">
-                Organization: <span className="font-semibold text-gray-900">{organizationName}</span>
-              </p>
-            )}
-          </div>
-          <div className="flex space-x-4">
-            <Link
-              to="/dashboard"
-              className="px-4 py-2 text-gray-600 hover:text-gray-900 font-medium"
-            >
-              Dashboard
-            </Link>
-            <Link
-              to="/profile"
-              className="px-4 py-2 text-blue-600 hover:text-blue-700 font-medium"
-            >
-              My Profile
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader
+        title="Payroll Management"
+        subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+        onLogout={handleLogout}
+      />
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-6">
         <div className="mb-6">
           <h2 className="text-xl font-semibold text-gray-900">Manage payroll cycles and view payslips</h2>
         </div>
@@ -601,7 +574,7 @@ const PayrollPage = () => {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="e.g., January 2026 Payroll"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full h-10 px-3 py-2 bg-white text-black border border-black rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
 
@@ -616,7 +589,7 @@ const PayrollPage = () => {
                     required
                     value={formData.periodStart}
                     onChange={(e) => setFormData({ ...formData, periodStart: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-3 py-2 bg-white text-black border border-black rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
 
@@ -630,7 +603,7 @@ const PayrollPage = () => {
                     required
                     value={formData.periodEnd}
                     onChange={(e) => setFormData({ ...formData, periodEnd: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-3 py-2 bg-white text-black border border-black rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
               </div>
@@ -645,7 +618,7 @@ const PayrollPage = () => {
                   required
                   value={formData.paymentDate}
                   onChange={(e) => setFormData({ ...formData, paymentDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full h-10 px-3 py-2 bg-white text-black border border-black rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
                 <p className="mt-1 text-xs text-gray-500">Date when employees will receive payment</p>
               </div>
@@ -660,7 +633,7 @@ const PayrollPage = () => {
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   placeholder="Additional notes about this payroll cycle..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full h-10 px-3 py-2 bg-white text-black border border-black rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
 

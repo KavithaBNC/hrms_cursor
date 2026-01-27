@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import AppHeader from '../components/layout/AppHeader';
 import { useEmployeeStore } from '../store/employeeStore';
 import {
   employeeSalaryService,
@@ -12,7 +14,9 @@ import employeeService from '../services/employee.service';
 import { Employee } from '../services/employee.service';
 
 const EmployeeSalariesPage = () => {
-  const { user } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, logout } = useAuthStore();
+  const organizationName = user?.employee?.organization?.name;
   const { employees, fetchEmployees } = useEmployeeStore();
   const [salaries, setSalaries] = useState<EmployeeSalary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -242,42 +246,70 @@ const EmployeeSalariesPage = () => {
     }
   };
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
   if (!canManage) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-          <p className="text-yellow-800">You don't have permission to view employee salaries.</p>
-        </div>
+      <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+        <AppHeader
+          title="Employee Salaries"
+          subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+          onLogout={handleLogout}
+        />
+        <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <p className="text-yellow-800">You don't have permission to view employee salaries.</p>
+          </div>
+        </main>
       </div>
     );
   }
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="text-center">Loading...</div>
+      <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+        <AppHeader
+          title="Employee Salaries"
+          subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+          onLogout={handleLogout}
+        />
+        <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <p className="mt-4 text-gray-600">Loading...</p>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="mb-8 flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Employee Salaries</h1>
-          <p className="text-gray-600">Manage and view employee salary assignments</p>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader
+        title="Employee Salaries"
+        subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+        onLogout={handleLogout}
+      />
+      {/* Main Content */}
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Title and Actions */}
+        <div className="mb-8 flex justify-between items-center">
+          <div>
+            <h2 className="text-xl font-semibold text-gray-900">Manage and view employee salary assignments</h2>
+          </div>
+          <button
+            onClick={() => {
+              resetForm();
+              setShowAssignModal(true);
+            }}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium"
+          >
+            + Assign Salary
+          </button>
         </div>
-        <button
-          onClick={() => {
-            resetForm();
-            setShowAssignModal(true);
-          }}
-          className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium"
-        >
-          + Assign Salary
-        </button>
-      </div>
 
       {error && (
         <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4">
@@ -376,7 +408,7 @@ const EmployeeSalariesPage = () => {
                   <select
                     value={formData.employeeId}
                     onChange={(e) => handleEmployeeSelect(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   >
                     <option value="">Select Employee</option>
@@ -394,7 +426,7 @@ const EmployeeSalariesPage = () => {
                   <select
                     value={formData.salaryStructureId}
                     onChange={(e) => handleSalaryStructureSelect(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
                     <option value="">Select Structure (Optional)</option>
                     {salaryStructures.map((struct) => (
@@ -415,7 +447,7 @@ const EmployeeSalariesPage = () => {
                     type="date"
                     value={formData.effectiveDate || new Date().toISOString().split('T')[0]}
                     onChange={(e) => setFormData({ ...formData, effectiveDate: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
 
@@ -428,7 +460,7 @@ const EmployeeSalariesPage = () => {
                     type="number"
                     value={formData.basicSalary}
                     onChange={(e) => setFormData({ ...formData, basicSalary: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                     min="0"
                     step="0.01"
@@ -444,7 +476,7 @@ const EmployeeSalariesPage = () => {
                     type="number"
                     value={formData.grossSalary}
                     onChange={(e) => setFormData({ ...formData, grossSalary: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                     min="0"
                     step="0.01"
@@ -460,7 +492,7 @@ const EmployeeSalariesPage = () => {
                     type="number"
                     value={formData.netSalary}
                     onChange={(e) => setFormData({ ...formData, netSalary: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                     min="0"
                     step="0.01"
@@ -474,7 +506,7 @@ const EmployeeSalariesPage = () => {
                     <select
                       value={formData.currency}
                       onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     >
                       <option value="INR">INR (₹)</option>
                       <option value="USD">USD ($)</option>
@@ -487,7 +519,7 @@ const EmployeeSalariesPage = () => {
                       onChange={(e) =>
                         setFormData({ ...formData, paymentFrequency: e.target.value as any })
                       }
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     >
                       <option value="MONTHLY">Monthly</option>
                       <option value="BI_WEEKLY">Bi-Weekly</option>
@@ -503,7 +535,7 @@ const EmployeeSalariesPage = () => {
                     <select
                       value={formData.bankAccountId}
                       onChange={(e) => setFormData({ ...formData, bankAccountId: e.target.value })}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     >
                       <option value="">No Bank Account</option>
                       {bankAccounts.map((account) => (
@@ -523,7 +555,7 @@ const EmployeeSalariesPage = () => {
                       setShowAssignModal(false);
                       resetForm();
                     }}
-                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition"
+                    className="px-4 py-2 border border-black rounded-lg text-gray-700 hover:bg-gray-50 transition"
                   >
                     Cancel
                   </button>
@@ -661,6 +693,7 @@ const EmployeeSalariesPage = () => {
           </div>
         </div>
       )}
+      </main>
     </div>
   );
 };

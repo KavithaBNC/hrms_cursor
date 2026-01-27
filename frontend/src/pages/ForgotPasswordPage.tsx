@@ -99,8 +99,8 @@ const ForgotPasswordPage = () => {
                 {...register('email')}
                 type="email"
                 id="email"
-                className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
-                  errors.email ? 'border-red-500' : 'border-gray-300'
+                className={`w-full h-10 px-4 py-3 bg-white text-black border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                  errors.email ? 'border-red-500 focus:border-red-500' : 'border-black'
                 }`}
                 placeholder="Enter your email"
                 disabled={isLoading}

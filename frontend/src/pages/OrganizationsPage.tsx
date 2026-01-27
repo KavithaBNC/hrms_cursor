@@ -1,10 +1,17 @@
 import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import organizationService, { Organization, CreateOrganizationData } from '../services/organization.service';
 import Modal from '../components/common/Modal';
+import AppHeader from '../components/layout/AppHeader';
 
 export default function OrganizationsPage() {
-  const { user } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, logout } = useAuthStore();
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,36 +115,30 @@ export default function OrganizationsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex justify-between items-center">
-            <h1 className="text-2xl font-bold text-gray-900">Organization Management</h1>
-            <button
-              onClick={() => {
-                // Clear previous form data
-                setOrgFormData({
-                  name: '',
-                  legalName: '',
-                  industry: '',
-                  sizeRange: undefined,
-                  timezone: 'UTC',
-                  currency: 'USD',
-                });
-                setError(null);
-                setShowCreateForm(true);
-              }}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-            >
-              + Create Organization
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader title="Organization Management" onLogout={handleLogout} />
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-6 flex justify-end">
+          <button
+            onClick={() => {
+              setOrgFormData({
+                name: '',
+                legalName: '',
+                industry: '',
+                sizeRange: undefined,
+                timezone: 'UTC',
+                currency: 'USD',
+              });
+              setError(null);
+              setShowCreateForm(true);
+            }}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+          >
+            + Create Organization
+          </button>
+        </div>
         {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
             <p className="text-red-800 text-sm">{error}</p>
@@ -154,7 +155,7 @@ export default function OrganizationsPage() {
               setSearchTerm(e.target.value);
               setPagination({ ...pagination, page: 1 });
             }}
-            className="w-full max-w-md px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full max-w-md h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
 
@@ -238,7 +239,7 @@ export default function OrganizationsPage() {
             <button
               onClick={() => setPagination({ ...pagination, page: pagination.page - 1 })}
               disabled={pagination.page === 1}
-              className="px-4 py-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 border border-black rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Previous
             </button>
@@ -248,7 +249,7 @@ export default function OrganizationsPage() {
             <button
               onClick={() => setPagination({ ...pagination, page: pagination.page + 1 })}
               disabled={pagination.page >= pagination.totalPages}
-              className="px-4 py-2 border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-2 border border-black rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Next
             </button>
@@ -284,7 +285,7 @@ export default function OrganizationsPage() {
               required
               value={orgFormData.name}
               onChange={(e) => setOrgFormData({ ...orgFormData, name: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               placeholder="Acme Corporation"
             />
           </div>
@@ -297,7 +298,7 @@ export default function OrganizationsPage() {
               type="text"
               value={orgFormData.legalName}
               onChange={(e) => setOrgFormData({ ...orgFormData, legalName: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               placeholder="Acme Corporation Inc"
             />
           </div>
@@ -311,7 +312,7 @@ export default function OrganizationsPage() {
                 type="text"
                 value={orgFormData.industry}
                 onChange={(e) => setOrgFormData({ ...orgFormData, industry: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 placeholder="Technology"
               />
             </div>
@@ -323,7 +324,7 @@ export default function OrganizationsPage() {
               <select
                 value={orgFormData.sizeRange || ''}
                 onChange={(e) => setOrgFormData({ ...orgFormData, sizeRange: e.target.value as any })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
                 <option value="">Select size</option>
                 <option value="1-10">1-10 employees</option>
@@ -345,7 +346,7 @@ export default function OrganizationsPage() {
                 type="text"
                 value={orgFormData.timezone}
                 onChange={(e) => setOrgFormData({ ...orgFormData, timezone: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 placeholder="UTC"
               />
             </div>
@@ -359,7 +360,7 @@ export default function OrganizationsPage() {
                 maxLength={3}
                 value={orgFormData.currency}
                 onChange={(e) => setOrgFormData({ ...orgFormData, currency: e.target.value.toUpperCase() })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 placeholder="USD"
               />
             </div>
@@ -372,7 +373,7 @@ export default function OrganizationsPage() {
                 setShowCreateForm(false);
                 setError(null);
               }}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+              className="flex-1 px-4 py-2 border border-black rounded-lg hover:bg-gray-50"
             >
               Cancel
             </button>
@@ -413,7 +414,7 @@ export default function OrganizationsPage() {
               required
               value={adminFormData.email}
               onChange={(e) => setAdminFormData({ ...adminFormData, email: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               placeholder="admin@company.com"
             />
           </div>
@@ -427,7 +428,7 @@ export default function OrganizationsPage() {
               required
               value={adminFormData.password}
               onChange={(e) => setAdminFormData({ ...adminFormData, password: e.target.value })}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               placeholder="SecurePassword@123"
             />
             <p className="mt-1 text-xs text-gray-500">
@@ -445,7 +446,7 @@ export default function OrganizationsPage() {
                 required
                 value={adminFormData.firstName}
                 onChange={(e) => setAdminFormData({ ...adminFormData, firstName: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 placeholder="John"
               />
             </div>
@@ -459,7 +460,7 @@ export default function OrganizationsPage() {
                 required
                 value={adminFormData.lastName}
                 onChange={(e) => setAdminFormData({ ...adminFormData, lastName: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 placeholder="Admin"
               />
             </div>
@@ -473,7 +474,7 @@ export default function OrganizationsPage() {
                 setSelectedOrg(null);
                 setError(null);
               }}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+              className="flex-1 px-4 py-2 border border-black rounded-lg hover:bg-gray-50"
             >
               Cancel
             </button>

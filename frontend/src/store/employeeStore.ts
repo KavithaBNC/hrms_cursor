@@ -39,8 +39,6 @@ export const useEmployeeStore = create<EmployeeStore>((set) => ({
     set({ loading: true, error: null });
     try {
       const response = await employeeService.getAll(params);
-      console.log('Employees API Response:', response);
-      // Handle both response formats
       const employees = response.employees || response.data?.employees || [];
       const pagination = response.pagination || response.data?.pagination || {
         page: 1,

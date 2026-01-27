@@ -183,33 +183,68 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
     }
 
     try {
-      const submitData = {
+      // Helper function to convert empty strings to undefined
+      const emptyToUndefined = (value: string | undefined) => {
+        return value && value.trim() ? value.trim() : undefined;
+      };
+
+      // Build address object only if at least one field is filled
+      const addressFields: any = {};
+      const streetValue = emptyToUndefined(
+        formData.addressLine1 
+          ? formData.addressLine1 + (formData.addressLine2 ? ', ' + formData.addressLine2 : '')
+          : undefined
+      );
+      if (streetValue) addressFields.street = streetValue;
+      if (emptyToUndefined(formData.city)) addressFields.city = emptyToUndefined(formData.city);
+      if (emptyToUndefined(formData.state)) addressFields.state = emptyToUndefined(formData.state);
+      if (emptyToUndefined(formData.postalCode)) addressFields.postalCode = emptyToUndefined(formData.postalCode);
+      if (emptyToUndefined(formData.country)) addressFields.country = emptyToUndefined(formData.country);
+      
+      const hasAddress = Object.keys(addressFields).length > 0;
+      
+      // Build emergency contacts only if all required fields are filled
+      const emergencyContactName = emptyToUndefined(formData.emergencyContactName);
+      const emergencyContactRelationship = emptyToUndefined(formData.emergencyContactRelationship);
+      const emergencyContactPhone = emptyToUndefined(formData.emergencyContactPhone);
+      const hasCompleteEmergencyContact = emergencyContactName && emergencyContactRelationship && emergencyContactPhone;
+
+      const submitData: any = {
         organizationId,
         firstName: formData.firstName.trim(),
         lastName: formData.lastName.trim(),
         email: formData.email.trim(),
-        phone: formData.phoneNumber.trim(),
-        dateOfBirth: formData.dateOfBirth,
-        gender: formData.gender as Gender,
+        phone: emptyToUndefined(formData.phoneNumber),
+        dateOfBirth: emptyToUndefined(formData.dateOfBirth),
+        gender: formData.gender ? (formData.gender as Gender) : undefined,
         maritalStatus: formData.maritalStatus ? (formData.maritalStatus as MaritalStatus) : undefined,
-        departmentId: formData.departmentId,
-        positionId: formData.positionId,
-        reportingManagerId: formData.managerId || undefined,
-        dateOfJoining: formData.joiningDate,
+        departmentId: formData.departmentId && formData.departmentId.trim() ? formData.departmentId : null,
+        positionId: formData.positionId && formData.positionId.trim() ? formData.positionId : null,
+        reportingManagerId: formData.managerId && formData.managerId.trim() ? formData.managerId : null,
+        dateOfJoining: formData.joiningDate && formData.joiningDate.trim() ? formData.joiningDate.trim() : undefined, // Required field
         employeeStatus: formData.employeeStatus as EmployeeStatus,
-        address: (formData.addressLine1 || formData.city) ? {
-          street: formData.addressLine1 + (formData.addressLine2 ? ', ' + formData.addressLine2 : ''),
-          city: formData.city,
-          state: formData.state,
-          postalCode: formData.postalCode,
-          country: formData.country,
-        } : undefined,
-        emergencyContacts: formData.emergencyContactName ? [{
-          name: formData.emergencyContactName,
-          relationship: formData.emergencyContactRelationship,
-          phone: formData.emergencyContactPhone,
+        address: hasAddress ? addressFields : undefined,
+        emergencyContacts: hasCompleteEmergencyContact ? [{
+          name: emergencyContactName!,
+          relationship: emergencyContactRelationship!,
+          phone: emergencyContactPhone!,
         }] : undefined,
       };
+
+      // Remove undefined values for optional fields only (keep required fields even if undefined for validation)
+      const requiredFields = ['organizationId', 'firstName', 'lastName', 'email', 'dateOfJoining'];
+      Object.keys(submitData).forEach(key => {
+        if (submitData[key] === undefined && !requiredFields.includes(key)) {
+          delete submitData[key];
+        }
+      });
+      
+      // Final validation check - ensure required fields are present
+      if (!submitData.dateOfJoining) {
+        setErrors({ joiningDate: 'Joining date is required' });
+        setCurrentTab('employment');
+        return;
+      }
 
       if (employee) {
         await updateEmployee(employee.id, submitData);
@@ -226,7 +261,37 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
         }
       }
     } catch (error: any) {
-      setErrors({ submit: error.message || 'Failed to save employee' });
+      console.error('Error creating employee:', error);
+      
+      // Handle validation errors from backend
+      if (error.response?.data?.errors && Array.isArray(error.response.data.errors)) {
+        const validationErrors: Record<string, string> = {};
+        error.response.data.errors.forEach((err: { field: string; message: string }) => {
+          // Map backend field names to form field names
+          const fieldMap: Record<string, string> = {
+            'dateOfJoining': 'joiningDate',
+            'phoneNumber': 'phoneNumber',
+            'dateOfBirth': 'dateOfBirth',
+          };
+          const formField = fieldMap[err.field] || err.field;
+          validationErrors[formField] = err.message;
+        });
+        
+        if (Object.keys(validationErrors).length > 0) {
+          setErrors(validationErrors);
+          // Switch to the appropriate tab based on the first error
+          if (validationErrors.joiningDate || validationErrors.departmentId || validationErrors.positionId) {
+            setCurrentTab('employment');
+          } else if (validationErrors.firstName || validationErrors.lastName || validationErrors.email) {
+            setCurrentTab('personal');
+          }
+          return;
+        }
+      }
+      
+      // Fallback to generic error message
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to save employee';
+      setErrors({ submit: errorMessage });
     }
   };
 
@@ -241,7 +306,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
             className={`${
               currentTab === 'personal'
                 ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-black'
             } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
           >
             Personal Info
@@ -252,7 +317,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
             className={`${
               currentTab === 'employment'
                 ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-black'
             } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
           >
             Employment
@@ -263,7 +328,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
             className={`${
               currentTab === 'contact'
                 ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-black'
             } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
           >
             Contact & Address
@@ -286,10 +351,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="firstName"
                 value={formData.firstName}
                 onChange={handleChange}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+                className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
                   errors.firstName
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               />
               {errors.firstName && <p className="mt-1 text-sm text-red-600">{errors.firstName}</p>}
@@ -306,10 +371,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="lastName"
                 value={formData.lastName}
                 onChange={handleChange}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+                className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
                   errors.lastName
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               />
               {errors.lastName && <p className="mt-1 text-sm text-red-600">{errors.lastName}</p>}
@@ -328,10 +393,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+                className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
                   errors.email
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               />
               {errors.email && <p className="mt-1 text-sm text-red-600">{errors.email}</p>}
@@ -348,10 +413,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="phoneNumber"
                 value={formData.phoneNumber}
                 onChange={handleChange}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+                className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
                   errors.phoneNumber
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               />
               {errors.phoneNumber && <p className="mt-1 text-sm text-red-600">{errors.phoneNumber}</p>}
@@ -370,10 +435,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="dateOfBirth"
                 value={formData.dateOfBirth}
                 onChange={handleChange}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+                className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
                   errors.dateOfBirth
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               />
               {errors.dateOfBirth && <p className="mt-1 text-sm text-red-600">{errors.dateOfBirth}</p>}
@@ -389,10 +454,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="gender"
                 value={formData.gender}
                 onChange={handleChange}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+                className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
                   errors.gender
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               >
                 <option value="">Select</option>
@@ -414,7 +479,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="maritalStatus"
                 value={formData.maritalStatus}
                 onChange={handleChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
               >
                 <option value="">Select</option>
                 <option value="SINGLE">Single</option>
@@ -441,10 +506,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="departmentId"
                 value={formData.departmentId}
                 onChange={handleChange}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+                className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
                   errors.departmentId
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               >
                 <option value="">Select a department</option>
@@ -467,10 +532,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="positionId"
                 value={formData.positionId}
                 onChange={handleChange}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+                className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
                   errors.positionId
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               >
                 <option value="">Select a position</option>
@@ -495,7 +560,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="managerId"
                 value={formData.managerId}
                 onChange={handleChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
               >
                 <option value="">No manager</option>
                 {availableManagers.map(mgr => (
@@ -517,10 +582,10 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                 name="joiningDate"
                 value={formData.joiningDate}
                 onChange={handleChange}
-                className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+                className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
                   errors.joiningDate
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
               />
               {errors.joiningDate && <p className="mt-1 text-sm text-red-600">{errors.joiningDate}</p>}
@@ -537,7 +602,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
               name="employeeStatus"
               value={formData.employeeStatus}
               onChange={handleChange}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm max-w-xs"
+              className="mt-1 block w-full h-10 rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm max-w-xs"
             >
               <option value="ACTIVE">Active</option>
               <option value="ON_LEAVE">On Leave</option>
@@ -566,7 +631,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                   name="addressLine1"
                   value={formData.addressLine1}
                   onChange={handleChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                  className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                 />
               </div>
 
@@ -580,7 +645,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                   name="addressLine2"
                   value={formData.addressLine2}
                   onChange={handleChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                  className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                 />
               </div>
 
@@ -595,7 +660,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                     name="city"
                     value={formData.city}
                     onChange={handleChange}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                   />
                 </div>
 
@@ -609,7 +674,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                     name="state"
                     value={formData.state}
                     onChange={handleChange}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                   />
                 </div>
 
@@ -623,7 +688,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                     name="postalCode"
                     value={formData.postalCode}
                     onChange={handleChange}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                   />
                 </div>
               </div>
@@ -638,7 +703,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                   name="country"
                   value={formData.country}
                   onChange={handleChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                  className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                 />
               </div>
             </div>
@@ -658,7 +723,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                   name="emergencyContactName"
                   value={formData.emergencyContactName}
                   onChange={handleChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                  className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                 />
               </div>
 
@@ -674,7 +739,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                     value={formData.emergencyContactRelationship}
                     onChange={handleChange}
                     placeholder="e.g., Spouse, Parent, Sibling"
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                   />
                 </div>
 
@@ -688,7 +753,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
                     name="emergencyContactPhone"
                     value={formData.emergencyContactPhone}
                     onChange={handleChange}
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+                    className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
                   />
                 </div>
               </div>
@@ -711,7 +776,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
             <button
               type="button"
               onClick={handleBack}
-              className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+              className="px-4 py-2 border border-black rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
             >
               Back
             </button>
@@ -722,7 +787,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+              className="px-4 py-2 border border-black rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
             >
               Cancel
             </button>
@@ -780,7 +845,7 @@ const EmployeeForm: React.FC<EmployeeFormProps> = ({
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Temporary Password:</label>
-                <div className="flex items-center justify-between bg-white border border-gray-300 rounded px-3 py-2">
+                <div className="flex items-center justify-between bg-white border border-black rounded px-3 py-2">
                   <p className="text-sm font-mono text-gray-900 font-bold">{temporaryPassword}</p>
                   <button
                     type="button"

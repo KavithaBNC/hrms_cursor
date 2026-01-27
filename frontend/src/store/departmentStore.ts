@@ -9,7 +9,7 @@ interface DepartmentStore {
   error: string | null;
 
   // Actions
-  fetchDepartments: (organizationId: string) => Promise<void>;
+  fetchDepartments: (organizationId: string, options?: { listView?: boolean }) => Promise<void>;
   fetchDepartmentById: (id: string) => Promise<void>;
   fetchHierarchy: (organizationId: string) => Promise<void>;
   createDepartment: (data: any) => Promise<Department>;
@@ -26,12 +26,14 @@ export const useDepartmentStore = create<DepartmentStore>((set) => ({
   loading: false,
   error: null,
 
-  fetchDepartments: async (organizationId: string) => {
+  fetchDepartments: async (organizationId: string, options?: { listView?: boolean }) => {
     set({ loading: true, error: null });
     try {
-      const response = await departmentService.getAll({ organizationId, limit: 100 });
-      console.log('Departments API Response:', response);
-      // Handle both response formats
+      const response = await departmentService.getAll({
+        organizationId,
+        limit: 100,
+        listView: options?.listView ?? true,
+      });
       const departments = response.departments || response.data?.departments || [];
       set({ departments, loading: false });
     } catch (error: any) {

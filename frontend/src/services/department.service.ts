@@ -68,6 +68,7 @@ export interface DepartmentQuery {
   limit?: number;
   sortBy?: 'name' | 'code' | 'createdAt';
   sortOrder?: 'asc' | 'desc';
+  listView?: boolean;
 }
 
 const departmentService = {

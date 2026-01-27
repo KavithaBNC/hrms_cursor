@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import AppHeader from '../components/layout/AppHeader';
 
 const ProfilePage = () => {
+  const navigate = useNavigate();
   const { user, loadUser, logout, changePassword, updateProfile } = useAuthStore();
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -120,7 +122,7 @@ const ProfilePage = () => {
 
   const handleLogout = async () => {
     await logout();
-    window.location.href = '/login';
+    navigate('/login');
   };
 
   if (!user) {
@@ -135,30 +137,11 @@ const ProfilePage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-gray-900">My Profile</h1>
-          <div className="flex space-x-4">
-            <Link
-              to="/dashboard"
-              className="px-4 py-2 text-blue-600 hover:text-blue-700 font-medium"
-            >
-              Dashboard
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader title="My Profile" onLogout={handleLogout} />
 
       {/* Main Content */}
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
         <div className="bg-white shadow rounded-lg overflow-hidden">
           {/* Profile Header */}
           <div className="bg-gradient-to-r from-blue-500 to-indigo-600 px-6 py-8">
@@ -271,14 +254,6 @@ const ProfilePage = () => {
           </div>
         </div>
 
-        {/* Additional Info */}
-        <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-6">
-          <h4 className="font-semibold text-blue-900 mb-2">Phase 1: Authentication Complete!</h4>
-          <p className="text-sm text-blue-800">
-            This is your user profile page. More features will be added in upcoming phases including
-            employee management, attendance tracking, payroll, and more.
-          </p>
-        </div>
       </main>
 
       {/* Success Message */}
@@ -303,7 +278,7 @@ const ProfilePage = () => {
                     type="text"
                     value={editFormData.firstName}
                     onChange={(e) => setEditFormData({ ...editFormData, firstName: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   />
                   {errors.firstName && (
@@ -318,7 +293,7 @@ const ProfilePage = () => {
                     type="text"
                     value={editFormData.lastName}
                     onChange={(e) => setEditFormData({ ...editFormData, lastName: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   />
                   {errors.lastName && (
@@ -331,7 +306,7 @@ const ProfilePage = () => {
                     type="tel"
                     value={editFormData.phone}
                     onChange={(e) => setEditFormData({ ...editFormData, phone: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
                 {errors.submit && (
@@ -378,7 +353,7 @@ const ProfilePage = () => {
                     onChange={(e) =>
                       setPasswordFormData({ ...passwordFormData, currentPassword: e.target.value })
                     }
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   />
                   {errors.currentPassword && (
@@ -395,7 +370,7 @@ const ProfilePage = () => {
                     onChange={(e) =>
                       setPasswordFormData({ ...passwordFormData, newPassword: e.target.value })
                     }
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   />
                   <p className="mt-1 text-xs text-gray-500">
@@ -415,7 +390,7 @@ const ProfilePage = () => {
                     onChange={(e) =>
                       setPasswordFormData({ ...passwordFormData, confirmPassword: e.target.value })
                     }
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   />
                   {errors.confirmPassword && (

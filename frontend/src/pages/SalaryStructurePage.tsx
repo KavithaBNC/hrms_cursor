@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import AppHeader from '../components/layout/AppHeader';
 import {
   salaryStructureService,
   SalaryStructure,
@@ -8,7 +10,9 @@ import {
 } from '../services/payroll.service';
 
 const SalaryStructurePage = () => {
-  const { user } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, logout } = useAuthStore();
+  const organizationName = user?.employee?.organization?.name;
   const [salaryStructures, setSalaryStructures] = useState<SalaryStructure[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -150,30 +154,49 @@ const SalaryStructurePage = () => {
     }
   };
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
   if (!canManage) {
     return (
-      <div className="p-6">
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-          <p className="text-yellow-800">You don't have permission to manage salary structures.</p>
-        </div>
+      <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+        <AppHeader
+          title="Salary Structure Management"
+          subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+          onLogout={handleLogout}
+        />
+        <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+            <p className="text-yellow-800">You don't have permission to manage salary structures.</p>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Salary Structure Management</h1>
-          <p className="text-gray-600 mt-2">Define salary components and structures for your organization</p>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader
+        title="Salary Structure Management"
+        subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+        onLogout={handleLogout}
+      />
+      {/* Main Content */}
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Title and Actions */}
+        <div className="mb-6 flex justify-between items-center">
+          <div>
+            <h2 className="text-xl font-semibold text-gray-900">Define salary components and structures for your organization</h2>
+          </div>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+          >
+            + Create Salary Structure
+          </button>
         </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-        >
-          + Create Salary Structure
-        </button>
-      </div>
 
       {error && (
         <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-4">
@@ -309,7 +332,7 @@ const SalaryStructurePage = () => {
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="e.g., Standard Salary Structure"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-3 py-2 bg-white text-black border border-black rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
                 <div>
@@ -319,7 +342,7 @@ const SalaryStructurePage = () => {
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     placeholder="Optional description"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full h-10 px-3 py-2 bg-white text-black border border-black rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
               </div>
@@ -339,7 +362,7 @@ const SalaryStructurePage = () => {
                           type="button"
                           onClick={() => handleAddComponent(earning, 'EARNING')}
                           disabled={formData.components.some((c) => c.code === earning.code)}
-                          className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-left"
+                          className="px-3 py-2 text-sm border border-black rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-left"
                         >
                           <div className="font-medium">{earning.name}</div>
                           <div className="text-xs text-gray-500">{earning.description}</div>
@@ -358,7 +381,7 @@ const SalaryStructurePage = () => {
                           type="button"
                           onClick={() => handleAddComponent(deduction, 'DEDUCTION')}
                           disabled={formData.components.some((c) => c.code === deduction.code)}
-                          className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-left"
+                          className="px-3 py-2 text-sm border border-black rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed text-left"
                         >
                           <div className="font-medium">{deduction.name}</div>
                           <div className="text-xs text-gray-500">{deduction.description}</div>
@@ -407,7 +430,7 @@ const SalaryStructurePage = () => {
                                   e.target.value as 'FIXED' | 'PERCENTAGE' | 'FORMULA'
                                 )
                               }
-                              className="w-full px-2 py-1 text-sm border border-gray-300 rounded-md"
+                              className="w-full h-10 px-2 py-1 text-sm bg-white text-black border border-black rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                             >
                               <option value="FIXED">Fixed</option>
                               <option value="PERCENTAGE">Percentage</option>
@@ -428,7 +451,7 @@ const SalaryStructurePage = () => {
                               onChange={(e) =>
                                 handleUpdateComponent(index, 'value', parseFloat(e.target.value) || 0)
                               }
-                              className="w-full px-2 py-1 text-sm border border-gray-300 rounded-md"
+                              className="w-full h-10 px-2 py-1 text-sm bg-white text-black border border-black rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                             />
                           </div>
 
@@ -440,7 +463,7 @@ const SalaryStructurePage = () => {
                               <select
                                 value={component.baseComponent || 'BASIC'}
                                 onChange={(e) => handleUpdateComponent(index, 'baseComponent', e.target.value)}
-                                className="w-full px-2 py-1 text-sm border border-gray-300 rounded-md"
+                                className="w-full h-10 px-2 py-1 text-sm bg-white text-black border border-black rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                               >
                                 <option value="BASIC">Basic Salary</option>
                                 {formData.components
@@ -462,7 +485,7 @@ const SalaryStructurePage = () => {
                                 value={component.formula || ''}
                                 onChange={(e) => handleUpdateComponent(index, 'formula', e.target.value)}
                                 placeholder="e.g., overtimeHours * hourlyRate * 1.5"
-                                className="w-full px-2 py-1 text-sm border border-gray-300 rounded-md"
+                                className="w-full h-10 px-2 py-1 text-sm bg-white text-black border border-black rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                               />
                             </div>
                           )}
@@ -519,6 +542,7 @@ const SalaryStructurePage = () => {
           </div>
         </div>
       )}
+      </main>
     </div>
   );
 };

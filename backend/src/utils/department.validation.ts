@@ -41,6 +41,7 @@ export const queryDepartmentsSchema = z.object({
   limit: z.string().regex(/^\d+$/).optional().default('20'),
   sortBy: z.enum(['name', 'code', 'createdAt']).optional().default('name'),
   sortOrder: z.enum(['asc', 'desc']).optional().default('asc'),
+  listView: z.enum(['true', 'false']).optional(), // lighter response for list page
 });
 
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>;

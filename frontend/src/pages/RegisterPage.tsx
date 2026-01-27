@@ -202,8 +202,8 @@ const RegisterPage = () => {
                   <select
                     {...register('organizationId')}
                     id="organizationId"
-                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
-                      errors.organizationId ? 'border-red-500' : 'border-gray-300'
+                    className={`w-full h-10 px-4 py-3 bg-white text-black border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                      errors.organizationId ? 'border-red-500 focus:border-red-500' : 'border-black'
                     }`}
                     disabled={isLoading}
                   >
@@ -221,8 +221,8 @@ const RegisterPage = () => {
                       type="text"
                       id="organizationId"
                       placeholder="Enter Organization ID (UUID)"
-                      className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
-                        errors.organizationId ? 'border-red-500' : 'border-gray-300'
+                      className={`w-full h-10 px-4 py-3 bg-white text-black border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                        errors.organizationId ? 'border-red-500 focus:border-red-500' : 'border-black'
                       }`}
                       disabled={isLoading}
                     />
@@ -250,8 +250,8 @@ const RegisterPage = () => {
                     {...register('firstName')}
                     type="text"
                     id="firstName"
-                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
-                      errors.firstName ? 'border-red-500' : 'border-gray-300'
+                    className={`w-full h-10 px-4 py-3 bg-white text-black border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                      errors.firstName ? 'border-red-500 focus:border-red-500' : 'border-black'
                     }`}
                     placeholder="John"
                     disabled={isLoading}
@@ -269,8 +269,8 @@ const RegisterPage = () => {
                     {...register('lastName')}
                     type="text"
                     id="lastName"
-                    className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
-                      errors.lastName ? 'border-red-500' : 'border-gray-300'
+                    className={`w-full h-10 px-4 py-3 bg-white text-black border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                      errors.lastName ? 'border-red-500 focus:border-red-500' : 'border-black'
                     }`}
                     placeholder="Doe"
                     disabled={isLoading}
@@ -289,8 +289,8 @@ const RegisterPage = () => {
                   {...register('email')}
                   type="email"
                   id="email"
-                  className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
-                    errors.email ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full h-10 px-4 py-3 bg-white text-black border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                    errors.email ? 'border-red-500 focus:border-red-500' : 'border-black'
                   }`}
                   placeholder="john.doe@example.com"
                   disabled={isLoading}
@@ -308,8 +308,8 @@ const RegisterPage = () => {
                   {...register('password')}
                   type="password"
                   id="password"
-                  className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
-                    errors.password ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full px-4 py-3 bg-white text-black border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${
+                    errors.password ? 'border-red-500' : 'border-black'
                   }`}
                   placeholder="••••••••"
                   disabled={isLoading}

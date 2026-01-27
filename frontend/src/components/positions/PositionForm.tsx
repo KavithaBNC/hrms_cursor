@@ -170,10 +170,10 @@ const PositionForm: React.FC<PositionFormProps> = ({
           name="title"
           value={formData.title}
           onChange={handleChange}
-          className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+          className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
             errors.title
-              ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-              : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+              ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+              : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
           }`}
           placeholder="e.g., Senior Software Engineer, Marketing Manager"
         />
@@ -192,7 +192,7 @@ const PositionForm: React.FC<PositionFormProps> = ({
             name="code"
             value={formData.code}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+            className="mt-1 block w-full h-10 bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
             placeholder="e.g., SSE-001"
           />
         </div>
@@ -207,10 +207,10 @@ const PositionForm: React.FC<PositionFormProps> = ({
             name="departmentId"
             value={formData.departmentId}
             onChange={handleChange}
-            className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+            className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
               errors.departmentId
-                ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
             }`}
           >
             <option value="">Select a department</option>
@@ -235,10 +235,10 @@ const PositionForm: React.FC<PositionFormProps> = ({
             name="level"
             value={formData.level}
             onChange={handleChange}
-            className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+            className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
               errors.level
-                ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
             }`}
           >
             <option value="">Select a level</option>
@@ -261,10 +261,10 @@ const PositionForm: React.FC<PositionFormProps> = ({
             name="employmentType"
             value={formData.employmentType}
             onChange={handleChange}
-            className={`mt-1 block w-full rounded-md shadow-sm sm:text-sm ${
+            className={`mt-1 block w-full h-10 bg-white text-black rounded-md border shadow-sm sm:text-sm ${
               errors.employmentType
-                ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                ? 'border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500'
+                : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
             }`}
           >
             <option value="">Select employment type</option>
@@ -289,7 +289,7 @@ const PositionForm: React.FC<PositionFormProps> = ({
           value={formData.description}
           onChange={handleChange}
           rows={3}
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
+          className="mt-1 block w-full min-h-[2.5rem] bg-white text-black rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
           placeholder="Brief description of the position"
         />
       </div>
@@ -316,8 +316,8 @@ const PositionForm: React.FC<PositionFormProps> = ({
                 onChange={handleChange}
                 className={`block w-full pl-7 rounded-md shadow-sm sm:text-sm ${
                   errors.salaryRangeMin
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
                 placeholder="50000"
                 step="1000"
@@ -342,8 +342,8 @@ const PositionForm: React.FC<PositionFormProps> = ({
                 onChange={handleChange}
                 className={`block w-full pl-7 rounded-md shadow-sm sm:text-sm ${
                   errors.salaryRangeMax
-                    ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
-                    : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500'
+                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                    : 'border-black focus:ring-2 focus:ring-blue-500 focus:border-blue-500'
                 }`}
                 placeholder="80000"
                 step="1000"
@@ -366,7 +366,7 @@ const PositionForm: React.FC<PositionFormProps> = ({
           value={formData.requirements}
           onChange={handleChange}
           rows={4}
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm font-mono text-sm"
+          className="mt-1 block w-full rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm font-mono text-sm"
           placeholder="Bachelor's degree in Computer Science&#10;5+ years of experience&#10;Strong knowledge of React and TypeScript"
         />
       </div>
@@ -383,7 +383,7 @@ const PositionForm: React.FC<PositionFormProps> = ({
           value={formData.responsibilities}
           onChange={handleChange}
           rows={4}
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm font-mono text-sm"
+          className="mt-1 block w-full rounded-md border border-black shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm font-mono text-sm"
           placeholder="Design and develop frontend applications&#10;Lead technical discussions&#10;Mentor junior developers"
         />
       </div>
@@ -396,7 +396,7 @@ const PositionForm: React.FC<PositionFormProps> = ({
           name="isActive"
           checked={formData.isActive}
           onChange={handleChange}
-          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+          className="h-4 w-4 rounded border-black text-blue-600 focus:ring-blue-500"
         />
         <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900">
           Active Position (Available for hiring)
@@ -416,7 +416,7 @@ const PositionForm: React.FC<PositionFormProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            className="px-4 py-2 border border-black rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
           >
             Cancel
           </button>

@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAuthStore } from '../store/authStore';
 import employeeService from '../services/employee.service';
 import api from '../services/api';
+import AppHeader from '../components/layout/AppHeader';
 
 interface DashboardStats {
   totalEmployees: number;
@@ -18,17 +19,9 @@ const DashboardPage = () => {
   // Case-insensitive role check for permissions
   const userRole = user?.role?.toUpperCase();
   const canManagePermissions = userRole === 'ORG_ADMIN' || userRole === 'HR_MANAGER';
+  const isEmployee = userRole === 'EMPLOYEE';
   const organizationName = user?.employee?.organization?.name;
   
-  // Debug: Log user role to help troubleshoot
-  useEffect(() => {
-    if (user) {
-      console.log('Dashboard - User Role:', user.role);
-      console.log('Dashboard - User Role (uppercase):', userRole);
-      console.log('Dashboard - Can Manage Permissions:', canManagePermissions);
-      console.log('Dashboard - Full User Object:', user);
-    }
-  }, [user, userRole, canManagePermissions]);
   const organizationId = user?.employee?.organizationId || user?.employee?.organization?.id;
   
   const [stats, setStats] = useState<DashboardStats>({
@@ -137,37 +130,18 @@ const DashboardPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">HRMS Dashboard</h1>
-            {organizationName && (
-              <p className="text-sm text-gray-600 mt-1">
-                Organization: <span className="font-semibold text-gray-900">{organizationName}</span>
-              </p>
-            )}
-          </div>
-          <div className="flex space-x-4">
-            <Link
-              to="/profile"
-              className="px-4 py-2 text-blue-600 hover:text-blue-700 font-medium"
-            >
-              My Profile
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader
+        title="HRMS Dashboard"
+        subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+        notificationCount={!isEmployee ? stats.leaveRequests : 0}
+        onLogout={handleLogout}
+      />
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Main Content - scrollable, fills remaining height */}
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        {/* Stat Cards - hidden for EMPLOYEE role */}
+        {!isEmployee && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           {/* Stat Cards */}
           <div className="bg-white rounded-lg shadow p-6">
@@ -226,6 +200,7 @@ const DashboardPage = () => {
             </div>
           </div>
         </div>
+        )}
 
         {/* Quick Access - Organization Management (SUPER_ADMIN only) */}
         {isSuperAdmin && (
@@ -248,7 +223,8 @@ const DashboardPage = () => {
           </div>
         )}
 
-        {/* Quick Access - Employee Management */}
+        {/* Quick Access - Employee Management - hidden for EMPLOYEE role */}
+        {!isEmployee && (
         <div className="mb-8">
           <h2 className="text-xl font-semibold text-gray-900 mb-4">Employee Management</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -292,37 +268,18 @@ const DashboardPage = () => {
             </Link>
           </div>
         </div>
+        )}
 
-        {/* Modules Grid */}
+        {/* Modules Grid - for EMPLOYEE role only show Attendance and Leave Management */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Debug Info - Remove after testing */}
-          {canManagePermissions && (
-            <div className="col-span-full bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
-              <p className="text-sm text-yellow-800">
-                <strong>Debug:</strong> You have permission to manage permissions. 
-                Role: {user?.role} | Can Manage: {canManagePermissions ? 'YES' : 'NO'}
-              </p>
-            </div>
-          )}
-          {getModules(canManagePermissions).map((module, index) => {
+          {getModules(canManagePermissions)
+            .filter((m) => !isEmployee || ['Attendance', 'Leave Management'].includes(m.name))
+            .map((module, index) => {
             // Always show Permissions module, but make it disabled if user can't manage
             const isPermissionsModule = module.name === 'Permissions';
             const shouldShow = module.enabled && module.route;
             const isDisabled = isPermissionsModule && !canManagePermissions;
             
-            // Debug log for Permissions module
-            if (isPermissionsModule) {
-              console.log('🔐 Permissions Module Debug:', {
-                module,
-                isPermissionsModule,
-                shouldShow,
-                isDisabled,
-                canManagePermissions,
-                userRole: user?.role,
-                enabled: module.enabled,
-                route: module.route
-              });
-            }
             
             if (isDisabled) {
               // Show Permissions module as disabled if user doesn't have permission
@@ -543,11 +500,6 @@ const getModules = (canManagePermissions: boolean) => {
       enabled: false,
     },
   ];
-  
-  // Debug: Log all modules being returned
-  console.log('Dashboard - getModules called with canManagePermissions:', canManagePermissions);
-  console.log('Dashboard - Total modules:', modules.length);
-  console.log('Dashboard - Permissions module:', modules.find(m => m.name === 'Permissions'));
   
   return modules;
 };

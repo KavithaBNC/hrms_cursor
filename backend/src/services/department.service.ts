@@ -107,31 +107,23 @@ export class DepartmentService {
       ];
     }
 
+    const listView = query.listView === 'true';
+    const include: any = listView
+      ? {
+          manager: { select: { id: true, firstName: true, lastName: true, email: true } },
+          _count: { select: { employees: true, subDepartments: true } },
+        }
+      : {
+          organization: { select: { id: true, name: true } },
+          manager: { select: { id: true, firstName: true, lastName: true, email: true } },
+          parentDepartment: { select: { id: true, name: true } },
+          _count: { select: { employees: true, subDepartments: true } },
+        };
+
     const [departments, total] = await Promise.all([
       prisma.department.findMany({
         where,
-        include: {
-          organization: {
-            select: { id: true, name: true },
-          },
-          manager: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-            },
-          },
-          parentDepartment: {
-            select: { id: true, name: true },
-          },
-          _count: {
-            select: {
-              employees: true,
-              subDepartments: true,
-            },
-          },
-        },
+        include,
         skip,
         take: limit,
         orderBy: {

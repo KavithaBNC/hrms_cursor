@@ -157,6 +157,7 @@ export const queryEmployeesSchema = z.object({
   limit: z.string().regex(/^\d+$/).optional().default('20'),
   sortBy: z.enum(['firstName', 'lastName', 'employeeCode', 'dateOfJoining', 'createdAt']).optional().default('firstName'),
   sortOrder: z.enum(['asc', 'desc']).optional().default('asc'),
+  listView: z.enum(['true', 'false']).optional(), // lighter response for list page
 });
 
 export type CreateEmployeeInput = z.infer<typeof createEmployeeSchema>;

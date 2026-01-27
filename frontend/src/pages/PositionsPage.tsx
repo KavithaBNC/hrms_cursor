@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { usePositionStore } from '../store/positionStore';
 import { useDepartmentStore } from '../store/departmentStore';
 import { useAuthStore } from '../store/authStore';
 import { Position } from '../services/position.service';
 import Modal from '../components/common/Modal';
 import PositionForm from '../components/positions/PositionForm';
+import AppHeader from '../components/layout/AppHeader';
 
 export default function PositionsPage() {
-  const { user, loadUser } = useAuthStore();
+  const navigate = useNavigate();
+  const { user, loadUser, logout } = useAuthStore();
+  const organizationName = user?.employee?.organization?.name;
   const { positions, loading, error, pagination, fetchPositions, deletePosition } = usePositionStore();
   const { departments, fetchDepartments } = useDepartmentStore();
   const [searchTerm, setSearchTerm] = useState('');
@@ -99,6 +103,11 @@ export default function PositionsPage() {
     setEditingPosition(null);
   };
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
   const getLevelBadgeColor = (level: string) => {
     const colors: Record<string, string> = {
       'C_LEVEL': 'bg-purple-100 text-purple-800',
@@ -134,36 +143,49 @@ export default function PositionsPage() {
   // Show error if no organizationId (after trying to load user data)
   if (!organizationId && !loadingUser) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-lg">
-          <p className="font-semibold">Unable to load organization data</p>
-          <p className="text-sm mt-1">Please ensure you are logged in with an employee account that has an associated organization.</p>
-          {user?.role === 'ORG_ADMIN' && (
-            <p className="text-sm mt-2 font-medium">Note: If you are an Organization Admin, please contact HRMS Administrator to ensure your employee profile is properly set up.</p>
-          )}
-        </div>
+      <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+        <AppHeader title="Job Positions" onLogout={handleLogout} />
+        <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+          <div className="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-lg">
+            <p className="font-semibold">Unable to load organization data</p>
+            <p className="text-sm mt-1">Please ensure you are logged in with an employee account that has an associated organization.</p>
+            {user?.role === 'ORG_ADMIN' && (
+              <p className="text-sm mt-2 font-medium">Note: If you are an Organization Admin, please contact HRMS Administrator to ensure your employee profile is properly set up.</p>
+            )}
+          </div>
+        </main>
       </div>
     );
   }
 
   if (loadingUser) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="text-center py-12">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          <p className="mt-4 text-gray-600">Loading user data...</p>
-        </div>
+      <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+        <AppHeader title="Job Positions" onLogout={handleLogout} />
+        <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            <p className="mt-4 text-gray-600">Loading user data...</p>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Job Positions</h1>
-        <p className="text-gray-600">Manage job positions across your organization</p>
-      </div>
+    <div className="flex flex-col flex-1 min-h-0 bg-gray-100">
+      <AppHeader
+        title="Job Positions"
+        subtitle={organizationName ? `Organization: ${organizationName}` : undefined}
+        onLogout={handleLogout}
+      />
+
+      {/* Main Content */}
+      <main className="flex-1 min-h-0 overflow-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page Title */}
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold text-gray-900">Manage job positions across your organization</h2>
+        </div>
 
       {/* Filters Bar */}
       <div className="bg-white rounded-lg shadow p-4 mb-6">
@@ -175,7 +197,7 @@ export default function PositionsPage() {
               placeholder="Search positions..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
 
@@ -184,7 +206,7 @@ export default function PositionsPage() {
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="ALL">All Levels</option>
               <option value="C_LEVEL">C-Level</option>
@@ -203,7 +225,7 @@ export default function PositionsPage() {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="ALL">All Types</option>
               <option value="FULL_TIME">Full Time</option>
@@ -218,7 +240,7 @@ export default function PositionsPage() {
             <select
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full h-10 px-4 py-2 bg-white text-black border border-black rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="ALL">All Departments</option>
               {departments.map(dept => (
@@ -392,14 +414,14 @@ export default function PositionsPage() {
                 <button
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 border border-black rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Previous
                 </button>
                 <button
                   onClick={() => setCurrentPage(p => Math.min(pagination.totalPages, p + 1))}
                   disabled={currentPage === pagination.totalPages}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 border border-black rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Next
                 </button>
@@ -425,6 +447,7 @@ export default function PositionsPage() {
           />
         )}
       </Modal>
+      </main>
     </div>
   );
 }

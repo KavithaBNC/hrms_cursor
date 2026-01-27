@@ -12,15 +12,73 @@ import { hashPassword } from '../utils/password';
 export class EmployeeService {
   /**
    * Generate unique employee code
+   * Format: EMP00001, EMP00002, etc.
    */
   private async generateEmployeeCode(organizationId: string): Promise<string> {
-    const count = await prisma.employee.count({
-      where: { organizationId },
+    const prefix = 'EMP';
+    
+    // Get all employees for this organization with codes starting with EMP
+    const employees = await prisma.employee.findMany({
+      where: {
+        organizationId,
+        employeeCode: {
+          startsWith: prefix,
+        },
+      },
+      select: {
+        employeeCode: true,
+      },
     });
 
-    const prefix = 'EMP';
-    const number = (count + 1).toString().padStart(5, '0');
-    return `${prefix}${number}`;
+    let nextNumber = 1;
+
+    if (employees.length > 0) {
+      // Extract numbers from employee codes in format EMP##### (5 digits)
+      const numbers = employees
+        .map(emp => {
+          // Match EMP followed by exactly 5 digits (standard format)
+          const match = emp.employeeCode.match(/^EMP0*(\d{1,5})$/);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            // Only consider numbers that are reasonable (1-99999)
+            return num > 0 && num <= 99999 ? num : 0;
+          }
+          return 0;
+        })
+        .filter(num => num > 0);
+
+      if (numbers.length > 0) {
+        // Find the highest number and increment
+        nextNumber = Math.max(...numbers) + 1;
+      } else {
+        // No standard format codes found, use total count + 1
+        nextNumber = employees.length + 1;
+      }
+    }
+
+    // Ensure number doesn't exceed 5 digits
+    if (nextNumber > 99999) {
+      // Fallback to timestamp-based if we exceed reasonable range
+      return `${prefix}${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    }
+
+    const employeeCode = `${prefix}${nextNumber.toString().padStart(5, '0')}`;
+
+    // Double-check if this code already exists (race condition protection)
+    const existing = await prisma.employee.findUnique({
+      where: { employeeCode },
+    });
+
+    if (existing) {
+      // If exists, try next number (should be rare)
+      nextNumber++;
+      if (nextNumber > 99999) {
+        return `${prefix}${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+      }
+      return `${prefix}${nextNumber.toString().padStart(5, '0')}`;
+    }
+
+    return employeeCode;
   }
 
   /**
@@ -28,24 +86,71 @@ export class EmployeeService {
    */
   async create(data: CreateEmployeeInput, userId?: string) {
     // Generate employee code if not provided
-    const employeeCode = data.employeeCode || await this.generateEmployeeCode(data.organizationId);
+    let employeeCode: string;
+    
+    if (data.employeeCode) {
+      // User provided code - check if it's unique
+      employeeCode = data.employeeCode;
+      const existingCode = await prisma.employee.findUnique({
+        where: { employeeCode },
+      });
 
-    // Check if employee code is unique
-    const existingCode = await prisma.employee.findUnique({
-      where: { employeeCode },
-    });
+      if (existingCode) {
+        throw new AppError('Employee code already exists', 400);
+      }
+    } else {
+      // Generate unique code with retry mechanism
+      let attempts = 0;
+      const maxAttempts = 10; // Increased attempts
+      let generatedCode: string | undefined;
+      
+      while (attempts < maxAttempts) {
+        generatedCode = await this.generateEmployeeCode(data.organizationId);
+        
+        // Check if employee code is unique (double-check)
+        const existingCode = await prisma.employee.findUnique({
+          where: { employeeCode: generatedCode },
+        });
 
-    if (existingCode) {
-      throw new AppError('Employee code already exists', 400);
+        if (!existingCode) {
+          break; // Found unique code
+        }
+        
+        // If code exists, wait a bit and try again with a different approach
+        attempts++;
+        if (attempts >= maxAttempts) {
+          // Last resort: use timestamp-based code
+          generatedCode = `EMP${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+          // Final check
+          const finalCheck = await prisma.employee.findUnique({
+            where: { employeeCode: generatedCode },
+          });
+          if (!finalCheck) {
+            break;
+          }
+          throw new AppError('Failed to generate unique employee code after multiple attempts', 500);
+        }
+        
+        // Small delay to avoid race conditions
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      
+      // Ensure we have a code (TypeScript type guard)
+      if (!generatedCode) {
+        throw new AppError('Failed to generate employee code', 500);
+      }
+      
+      employeeCode = generatedCode;
     }
 
-    // Check if email is unique
-    const existingEmail = await prisma.employee.findUnique({
+    // Check if email already exists as an employee
+    const existingEmployee = await prisma.employee.findUnique({
       where: { email: data.email },
+      include: { user: true },
     });
 
-    if (existingEmail) {
-      throw new AppError('Email already exists', 400);
+    if (existingEmployee) {
+      throw new AppError('An employee with this email already exists', 400);
     }
 
     // Check if organization exists
@@ -55,6 +160,26 @@ export class EmployeeService {
 
     if (!organization) {
       throw new AppError('Organization not found', 404);
+    }
+
+    // Check if a user with this email already exists (but no employee record)
+    const existingUser = await prisma.user.findUnique({
+      where: { email: data.email },
+      include: { employee: true },
+    });
+
+    if (existingUser) {
+      if (existingUser.employee) {
+        throw new AppError('A user with this email already has an employee record', 400);
+      }
+      // User exists but no employee record - we'll link the employee to this user
+      if (userId && userId !== existingUser.id) {
+        throw new AppError('Email belongs to a different user account', 400);
+      }
+      // Use the existing user's ID
+      if (!userId) {
+        userId = existingUser.id;
+      }
     }
 
     // Check if department exists (if provided)
@@ -120,30 +245,51 @@ export class EmployeeService {
     let userAccountId = userId;
     let temporaryPassword: string | null = null;
     if (!userAccountId) {
-      // Generate default password (should be changed on first login)
-      temporaryPassword = `Temp@${Math.random().toString(36).slice(-8)}`;
-      const passwordHash = await hashPassword(temporaryPassword);
-
-      const user = await prisma.user.create({
-        data: {
-          email: data.email,
-          passwordHash,
-          role: userRole,
-          organizationId: data.organizationId,
-          isActive: true,
-          isEmailVerified: false,
-        },
+      // Check if user already exists (should have been caught above, but double-check)
+      const checkUser = await prisma.user.findUnique({
+        where: { email: data.email },
       });
 
-      userAccountId = user.id;
-      // TODO: Send welcome email with temporary password
+      if (checkUser) {
+        // User exists - use it (this handles the case where existingUser was found above)
+        userAccountId = checkUser.id;
+        
+        // Update user role if it's determined by position (unless user is SUPER_ADMIN or ORG_ADMIN)
+        if (userRole !== 'EMPLOYEE' && checkUser.role !== 'SUPER_ADMIN' && checkUser.role !== 'ORG_ADMIN') {
+          await prisma.user.update({
+            where: { id: userAccountId },
+            data: { role: userRole },
+          });
+        }
+      } else {
+        // Generate default password (should be changed on first login)
+        temporaryPassword = `Temp@${Math.random().toString(36).slice(-8)}`;
+        const passwordHash = await hashPassword(temporaryPassword);
+
+        const user = await prisma.user.create({
+          data: {
+            email: data.email,
+            passwordHash,
+            role: userRole,
+            organizationId: data.organizationId,
+            isActive: true,
+            isEmailVerified: false,
+          },
+        });
+
+        userAccountId = user.id;
+        // TODO: Send welcome email with temporary password
+      }
     }
 
     // Create employee record
+    // Exclude employeeCode from data spread since we're setting it explicitly
+    const { employeeCode: _, ...employeeData } = data;
+    
     const employee = await prisma.employee.create({
       data: {
-        ...data,
-        employeeCode,
+        ...employeeData,
+        employeeCode, // Explicitly set as string (guaranteed to be defined)
         userId: userAccountId,
         dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
         dateOfJoining: new Date(data.dateOfJoining),
@@ -289,53 +435,34 @@ export class EmployeeService {
       },
     };
 
-    // Use select if provided (RBAC optimization), otherwise use include
-    if (selectFields) {
+    const listView = (query as QueryEmployeesInput & { listView?: string }).listView === 'true';
+
+    // List view: minimal relations (department name, position title) for faster list load
+    if (listView) {
+      queryConfig.include = {
+        department: { select: { id: true, name: true } },
+        position: { select: { id: true, title: true, level: true } },
+      };
+    } else if (selectFields) {
+      // Use select if provided (RBAC optimization)
       queryConfig.select = {
         ...selectFields,
-        organization: {
-          select: { id: true, name: true },
-        },
-        department: {
-          select: { id: true, name: true, code: true },
-        },
-        position: {
-          select: { id: true, title: true, code: true, level: true },
-        },
+        organization: { select: { id: true, name: true } },
+        department: { select: { id: true, name: true, code: true } },
+        position: { select: { id: true, title: true, code: true, level: true } },
       };
-
-      // Add reportingManager only if allowed
       if (selectFields.reportingManagerId) {
         queryConfig.select.reportingManager = {
-          select: {
-            id: true,
-            employeeCode: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-          },
+          select: { id: true, employeeCode: true, firstName: true, lastName: true, email: true },
         };
       }
     } else {
-      // Default include for backward compatibility
       queryConfig.include = {
-        organization: {
-          select: { id: true, name: true },
-        },
-        department: {
-          select: { id: true, name: true, code: true },
-        },
-        position: {
-          select: { id: true, title: true, code: true, level: true },
-        },
+        organization: { select: { id: true, name: true } },
+        department: { select: { id: true, name: true, code: true } },
+        position: { select: { id: true, title: true, code: true, level: true } },
         reportingManager: {
-          select: {
-            id: true,
-            employeeCode: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-          },
+          select: { id: true, employeeCode: true, firstName: true, lastName: true, email: true },
         },
       };
     }

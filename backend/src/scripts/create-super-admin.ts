@@ -1,5 +1,9 @@
+import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import { hashPassword } from '../utils/password';
+
+// Load environment variables
+dotenv.config();
 
 const prisma = new PrismaClient();
 
